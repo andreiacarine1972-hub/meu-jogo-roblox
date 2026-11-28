@@ -1,0 +1,793 @@
+<roblox version="4">
+  <External>null</External>
+  <External>nil</External>
+  <Item class="Workspace" referent="RBX0">
+    <Properties>
+      <string name="Name">Workspace</string>
+      <bool name="StreamingEnabled">true</bool>
+    </Properties>
+  </Item>
+  <Item class="ReplicatedStorage" referent="RBX1">
+    <Properties>
+      <string name="Name">ReplicatedStorage</string>
+    </Properties>
+    <Item class="ModuleScript" referent="RBXV3100">
+      <Properties>
+        <string name="Name">Config</string>
+        <ProtectedString name="Source">local C={}
+C.MaxRange=120; C.Gravity=32; C.Cooldown=.8; C.ChargeTime=1.15
+C.Zones={"Starter Neighborhood","Downtown","Luxury District","Industrial Zone","Frozen City","Volcanic Town","Cyber City","Sky Kingdom","Space Station","Void Dimension"}
+C.ZoneCost={0,3400,14500,53000,180000,620000,2100000,6900000,22000000,75000000}
+C.ZoneColors={Color3.fromRGB(104,180,105),Color3.fromRGB(122,142,162),Color3.fromRGB(211,205,181),Color3.fromRGB(111,105,97),Color3.fromRGB(205,234,245),Color3.fromRGB(89,54,52),Color3.fromRGB(49,47,88),Color3.fromRGB(148,198,237),Color3.fromRGB(54,61,84),Color3.fromRGB(49,31,69)}
+local names={"Wooden","Clay","Stone","Concrete","Steel","Asphalt","Copper","Iron","Reinforced","Golden","Marble","Platinum","Emerald","Ruby","Diamond","Industrial","Titanium","Hydraulic","Reactor","Mega Alloy","Snow","Frozen","Glacier","Frost Crystal","Absolute Zero","Magma","Lava","Obsidian","Inferno","Volcanic Core","Neon","Cyber","Laser","Plasma","Quantum","Cloud","Angelic","Thunder","Celestial","Divine","Moon","Meteor","Solar","Galaxy","Black Hole","Dark Matter","Corrupted","Void","Reality Breaker","Infinity"}
+local initialDamage={20,34,55,86,132};local initialCost={0,90,330,900,2200}
+local initialColor={Color3.fromRGB(159,99,49),Color3.fromRGB(186,76,43),Color3.fromRGB(105,120,135),Color3.fromRGB(173,177,172),Color3.fromRGB(99,145,176)}
+local mats={Enum.Material.Wood,Enum.Material.Brick,Enum.Material.Slate,Enum.Material.Concrete,Enum.Material.Metal}
+C.Rarities={"Common","Uncommon","Rare","Epic","Legendary","Mythic","Secret","Divine","Exclusive"}
+C.Bricks={}
+for i,n in ipairs(names) do
+ local z=math.ceil(i/5);local tier=(i-1)%5+1;local base=initialDamage[tier];local cost=z==1 and initialCost[tier] or math.floor(C.ZoneCost[z]*(.10+tier*tier*.045))
+ C.Bricks[i]={Name=n..(i&gt;=49 and "" or " Brick"),Zone=z,Tier=tier,Cost=cost,Damage=math.floor(base*3.05^(z-1)),Speed=100+tier*7+z*2,Color=initialColor[i] or Color3.fromHSV((z*.115+tier*.057)%1,.45+tier*.065,.78+tier*.04),Material=z==1 and mats[i] or (z&gt;=7 and Enum.Material.Neon or mats[tier]),Rarity=C.Rarities[math.min(8,tier+math.floor((z-1)/3))],Crit=.04+tier*.02}
+end
+C.Windows={{HP=45,Reward=30,Name="Basic Glass"},{HP=85,Reward=55,Name="Double Glass"},{HP=145,Reward=95,Name="Reinforced Glass"}}
+C.Windows[4]={HP=60,Reward=42,Name="Kitchen Window",Color=Color3.fromRGB(122,207,190)}
+C.Windows[5]={HP=100,Reward=72,Name="Garden Window",Color=Color3.fromRGB(155,222,160)}
+C.Windows[6]={HP=125,Reward=85,Name="Office Window",Color=Color3.fromRGB(116,168,239)}
+C.Windows[7]={HP=165,Reward=120,Name="Tinted Glass",Color=Color3.fromRGB(94,116,165)}
+C.Windows[8]={HP=190,Reward=145,Name="Garage Window",Color=Color3.fromRGB(197,218,231)}
+C.Windows[9]={HP=220,Reward=180,Name="Crystal Window",Color=Color3.fromRGB(192,160,250)}
+C.Windows[10]={HP=280,Reward=240,Name="Security Glass",Color=Color3.fromRGB(225,198,115)}
+C.WindowNames={"Basic Glass","Luxury Glass","Diamond Glass","Industrial Glass","Frozen Glass","Magma Glass","Plasma Glass","Celestial Glass","Cosmic Glass","Void Glass"}
+C.Pets={"Baby Brick","Glass Slime","Construction Bot","Mini Golem","Crystal Dragon","Magma Phoenix","Cyber Wolf","Celestial Spirit","Galactic Hydra","Void Dragon"}
+C.Mutations={"Golden","Frozen","Burning","Rainbow","Toxic","Electric","Galactic","Void","Divine","Corrupted","Prismatic","Glitched"}
+C.Passes={Insurance={Id=0,Price=49},Strength={Id=0,Price=49},VIP={Id=0,Price=79},PetSlot={Id=0,Price=19},Loadout={Id=0,Price=39},Inventory={Id=0,Price=29},WindowPass={Id=0,Price=69}}
+C.Products={CashSmall={Id=0,Cash=2500},CashLarge={Id=0,Cash=20000}}
+C.AdminIds={} -- insert authorized numeric IDs for group-owned places
+C.EventNames={"BRICK RAIN","GOLDEN NEIGHBORHOOD","WINDOW APOCALYPSE","METEOR BRICKS","MUTATION CHAOS","DIAMOND INVASION","GIANT BRICK EVENT","VOID TAKEOVER","BOSS RUSH","FINAL CHAOS"}
+return C</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXV3101">
+      <Properties>
+        <string name="Name">Progression</string>
+        <ProtectedString name="Source">local P={}
+local RS=game:GetService("ReplicatedStorage")
+local C=require(RS:WaitForChild("Config"))
+local function num(v,lo,hi,default) if type(v)~="number" or v~=v or math.abs(v)==math.huge then return default end return math.clamp(math.floor(v),lo,hi) end
+local function dict(v) return type(v)=="table" and v or {} end
+function P.Normalize(d,base)
+ base.Zone=num(d.Zone,1,#C.Zones,1);base.Rebirths=num(d.Rebirths,0,10000,0);base.Pets={};base.PetEquip={};base.Mutations={};base.Entitlements={};base.Receipts={};base.Index={}
+ for i=1,#C.Pets do local k=tostring(i);local n=num(dict(d.Pets)[k],0,999,0);if n&gt;0 then base.Pets[k]=n end end
+ for _,i in ipairs(dict(d.PetEquip)) do if type(i)=="number" and base.Pets[tostring(i)] and not table.find(base.PetEquip,i) and #base.PetEquip&lt;4 then table.insert(base.PetEquip,i) end end
+ for i=1,#C.Bricks do local k=tostring(i);local m=dict(d.Mutations)[k];if type(m)=="number" and C.Mutations[m] and base.Owned[k] then base.Mutations[k]=m end end
+ for k in pairs(C.Passes) do local v=dict(d.Entitlements)[k];if v==true or (type(v)=="number" and v&gt;os.time()) then base.Entitlements[k]=v end end
+ for k,v in pairs(dict(d.Receipts)) do if type(k)=="string" and #k&lt;150 and v==true then base.Receipts[k]=true end end
+ for k,v in pairs(dict(d.Index)) do if type(k)=="string" and #k&lt;40 and v==true then base.Index[k]=true end end
+ for _,k in {"Daily","LastSeen","Played","QuestDay","QuestBase","QuestClaim","Perfect","Bosses","TotalDamage","Tutorial","Weekly","WeekBase","WeekClaim","PlayClaim","OfflinePending"} do base[k]=num(d[k],0,1000000000000,0) end
+ base.Settings={LowFX=dict(d.Settings).LowFX==true}
+ if C.Bricks[base.Equipped].Zone&gt;base.Zone then base.Equipped=1 end
+ return base
+end
+function P.Has(d,key,official) local v=d.Entitlements[key];return (official and official[key]==true) or v==true or (type(v)=="number" and v&gt;os.time()) or false end
+function P.PetBonus(d,slots) local n=0;for i,id in ipairs(d.PetEquip) do if i&lt;=slots then n+=.05+id*.025 end end;return n end
+function P.RebirthCost(d) return math.min(750000000,math.floor(18000*2.3^math.min(d.Rebirths,12))) end
+function P.TrainCost(d) return 50+d.Strength*25 end
+function P.IsAdmin(p) return (game.CreatorType==Enum.CreatorType.User and game.CreatorId&gt;0 and p.UserId==game.CreatorId) or table.find(C.AdminIds,p.UserId)~=nil end
+function P.SyncPeriod(d)
+ local day=math.floor(os.time()/86400);local week=math.floor(day/7)
+ if d.QuestDay~=day then d.QuestDay=day;d.QuestBase=d.Smashed;d.QuestClaim=0 end
+ if d.Weekly~=week then d.Weekly=week;d.WeekBase=d.Smashed;d.WeekClaim=0 end
+end
+return P</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXV3102">
+      <Properties>
+        <string name="Name">Art</string>
+        <ProtectedString name="Source">local A={}
+local function block(m,name,size,cf,color,material,shape)
+ local p=Instance.new("Part");p.Name=name;p.Size=size;p.CFrame=cf;p.Color=color;p.Material=material;p.Anchored=true;p.CanCollide=false;p.CanTouch=false;p.CanQuery=false;p.CastShadow=false;if shape then p.Shape=shape end;p.Parent=m;return p
+end
+function A.Brick(item,index)
+ local m=Instance.new("Model");m.Name=item.Name
+ local c=item.Color;local dark=c:Lerp(Color3.new(0,0,0),.45);local light=c:Lerp(Color3.new(1,1,1),.45);local tier=item.Tier
+ local function b(n,x,y,z,sx,sy,sz,col,mat,shape) return block(m,n,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),col,mat or item.Material,shape) end
+ local core
+ if index==2 then
+  for _,x in {-0.59,0,.59} do b("Clay rib",x,0,0,.20,.58,.78,c) end
+  for _,z in {-.34,.34} do b("Clay wall",0,0,z,1.38,.58,.17,c) end
+  core=b("Pivot",0,0,0,.05,.05,.05,c);core.Transparency=1
+ else core=b("Core",0,0,0,1.38,.58,.78,c) end
+ m.PrimaryPart=core
+ if tier==1 then for k=-2,2 do b("Grain",0,.30,k*.13,1.14,.018,.025,dark) end
+ elseif tier==2 then if index~=2 then for x=-1,1 do b("Inset",x*.42,.30,0,.27,.045,.49,dark) end end
+ elseif tier==3 then for k=-1,1 do local q=b("Facet",k*.38,.31,0,.30,.12,.6,light);q.CFrame*=CFrame.Angles(0,0,math.rad(k*12)) end
+ elseif tier==4 then for _,x in {-.48,.48} do b("Brace",x,0,0,.13,.66,.86,dark,Enum.Material.Metal) end;for k=-2,2 do b("Stud",k*.22,.32,.24,.06,.06,.06,light,Enum.Material.Metal,Enum.PartType.Ball) end
+ else for _,x in {-.56,.56} do b("Armor",x,0,0,.22,.68,.86,dark,Enum.Material.Metal) end;b("Energy core",0,.35,0,.45,.12,.45,light,Enum.Material.Neon,Enum.PartType.Ball);for _,z in {-.31,.31} do b("Rail",0,.32,z,.9,.08,.09,light,Enum.Material.Metal) end end
+ if item.Zone&gt;=4 then
+  for k=1,math.min(item.Zone-2,5) do local a=k*math.pi*2/math.min(item.Zone-2,5);local q=b("Crystal",math.cos(a)*.48,.34,math.sin(a)*.25,.14,.22,.14,light,item.Zone&gt;=7 and Enum.Material.Neon or item.Material);q.CFrame*=CFrame.Angles(.25,0,a) end
+ end
+ return m
+end
+function A.Pet(index,color)
+ local m=Instance.new("Model");m.Name="Pet";local body=block(m,"Body",Vector3.new(1.1,.85,.85),CFrame.new(),color,Enum.Material.SmoothPlastic,index%2==0 and Enum.PartType.Ball or nil);m.PrimaryPart=body
+ for _,x in {-.24,.24} do block(m,"Eye",Vector3.new(.16,.20,.08),CFrame.new(x,.1,-.44),Color3.new(.04,.07,.11),Enum.Material.SmoothPlastic) end
+ for _,x in {-.4,.4} do block(m,"Ear",Vector3.new(.25,.42,.25),CFrame.new(x,.55,0)*CFrame.Angles(0,0,-x),color:Lerp(Color3.new(1,1,1),.35),Enum.Material.SmoothPlastic) end
+ if index&gt;=4 then for _,x in {-.8,.8} do block(m,"Wing",Vector3.new(.6,.18,.6),CFrame.new(x,.15,.1)*CFrame.Angles(0,0,x),color,Enum.Material.Neon) end end
+ return m
+end
+return A</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXV3103">
+      <Properties>
+        <string name="Name">AnimationClips</string>
+        <ProtectedString name="Source">-- Original BrickSmash pose clips. Angles in degrees; time in seconds.
+return {Hold={loop=true,frames={{0,{RS={-12,0,16},RE={-72,0,0},LS={-9,0,-8},W={0,0,0},N={0,0,0}}},{0.9,{RS={-15,0,18},RE={-76,0,0},LS={-11,0,-9},W={-2,0,0}}},{1.8,{RS={-12,0,16},RE={-72,0,0},LS={-9,0,-8},W={0,0,0}}}}},Aim={frames={{0,{RS={-12,0,16},RE={-72,0,0}}},{0.18,{RS={-71,-8,17},RE={-28,0,0},LS={-39,0,-23},LE={-42,0,0},W={-5,12,0},N={0,-10,0}}}}},Charge={frames={{0,{RS={-71,-8,17},RE={-28,0,0},LS={-39,0,-23},LE={-42,0,0},W={-5,12,0},N={0,-10,0}}},{0.45,{RS={-105,-16,31},RE={-65,0,0},LS={-28,0,-22},LE={-35,0,0},W={7,25,-6},N={-4,-16,0}}},{1.15,{RS={-133,-20,37},RE={-89,0,0},LS={-43,0,-26},LE={-25,0,0},W={11,36,-9},N={-7,-24,0}}}}},Throw={release=0.13,frames={{0,{RS={-125,-20,35},RE={-82,0,0},LS={-42,0,-23},LE={-25,0,0},W={10,30,-7},N={-4,-18,0}}},{0.07,{RS={-157,-6,23},RE={-35,0,0},LS={-22,0,-12},W={0,4,0}}},{0.13,{RS={-85,12,8},RE={-8,0,0},LS={14,0,-12},W={-15,-24,8},N={4,15,0}}},{0.26,{RS={-24,20,-10},RE={-12,0,0},LS={20,0,-13},W={-19,-30,10},N={4,15,0}}},{0.47,{RS={-14,0,15},RE={-72,0,0},LS={-9,0,-8},W={0,0,0}}}}},Perfect={release=0.13,frames={{0,{RS={-133,-20,37},RE={-89,0,0},LS={-43,0,-26},W={11,36,-9}}},{0.06,{RS={-166,0,22},RE={-22,0,0},W={0,6,0}}},{0.13,{RS={-91,11,8},RE={0,0,0},LS={20,0,-17},W={-18,-32,9},N={5,22,0}}},{0.28,{RS={-17,20,-15},RE={-15,0,0},W={-22,-36,11}}},{0.55,{RS={-12,0,16},RE={-72,0,0},LS={-9,0,-8}}}}},Heavy={release=0.13,frames={{0,{RS={-115,-12,35},RE={-95,0,0},LS={-76,0,-35},LE={-85,0,0},W={12,24,-5}}},{0.07,{RS={-150,0,25},RE={-40,0,0},LS={-104,0,-22},LE={-40,0,0},W={3,5,0}}},{0.13,{RS={-83,12,12},RE={-5,0,0},LS={-75,0,-17},LE={-8,0,0},W={-23,-20,4}}},{0.34,{RS={-20,0,15},RE={-24,0,0},LS={-12,0,-11},W={-27,-25,6}}},{0.72,{RS={-12,0,16},RE={-72,0,0},LS={-9,0,-8}}}}},Train={frames={{0,{RS={0,0,13},LS={0,0,-13},RE={-8,0,0},LE={-8,0,0}}},{0.27,{RS={-16,0,16},LS={-16,0,-16},RE={-116,0,0},LE={-116,0,0},W={-5,0,0}}},{0.48,{RS={-21,0,18},LS={-21,0,-18},RE={-128,0,0},LE={-128,0,0},W={-6,0,0}}},{0.85,{RS={0,0,13},LS={0,0,-13},RE={-8,0,0},LE={-8,0,0}}},{1.02,{}}}},Victory={frames={{0,{}},{0.22,{RS={-145,0,30},LS={-145,0,-30},RE={-38,0,0},LE={-38,0,0},W={7,0,0},N={-10,0,0}}},{0.48,{RS={-115,0,45},LS={-155,0,-32},RE={-80,0,0},LE={-38,0,0},W={0,0,-8}}},{0.76,{RS={-155,0,32},LS={-115,0,-45},RE={-38,0,0},LE={-80,0,0},W={0,0,8}}},{1.12,{}}}},Hatch={frames={{0,{}},{0.28,{RS={-50,0,18},LS={-50,0,-18},RE={-85,0,0},LE={-85,0,0},W={-12,0,0},N={20,0,0}}},{0.55,{RS={-85,0,55},LS={-85,0,-55},RE={-15,0,0},LE={-15,0,0},W={5,0,0},N={-10,0,0}}},{0.9,{}}}},Rebirth={frames={{0,{}},{0.35,{RS={-38,0,22},LS={-38,0,-22},RE={-95,0,0},LE={-95,0,0},W={-12,0,0},N={12,0,0}}},{0.8,{RS={-115,0,55},LS={-115,0,-55},RE={-30,0,0},LE={-30,0,0},W={10,0,0},N={-16,0,0}}},{1.15,{RS={-155,0,26},LS={-155,0,-26},RE={-15,0,0},LE={-15,0,0},W={7,0,0}}},{1.65,{}}}}}</ProtectedString>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="RBXV3104">
+      <Properties>
+        <string name="Name">AnimationController</string>
+        <ProtectedString name="Source">-- BrickSmash original procedural animation player. Visual only; gameplay stays server authoritative.
+local M={}
+local Players=game:GetService("Players")
+local Run=game:GetService("RunService")
+local RS=game:GetService("ReplicatedStorage")
+local Clips=require(RS:WaitForChild("AnimationClips"))
+local Config=require(RS:WaitForChild("Config"))
+local Art=require(RS:WaitForChild("Art"))
+local localPlayer=Players.LocalPlayer
+local states={}
+local names={RS={"RightShoulder","Right Shoulder"},LS={"LeftShoulder","Left Shoulder"},RE={"RightElbow"},LE={"LeftElbow"},W={"Waist","RootJoint"},N={"Neck"}}
+local keys={"RS","LS","RE","LE","W","N"}
+local zero={0,0,0}
+local function reset(s)
+ for _,j in pairs(s.joints) do if j.motor.Parent then j.motor.C0=j.base end end
+ if s.prop then s.prop:Destroy();s.prop=nil end
+end
+local function setup(p)
+ local old=states[p];if old then reset(old) end
+ local char=p.Character;if not char then states[p]=nil;return end
+ local joints={}
+ for _,o in char:GetDescendants() do
+  if o:IsA("Motor6D") then for k,variants in pairs(names) do if table.find(variants,o.Name) then joints[k]={motor=o,base=o.C0} end end end
+ end
+ local s={char=char,joints=joints,clip="Hold",start=os.clock(),pose={},prop=nil,brick=0}
+ states[p]=s;return s
+end
+local function lerp(a,b,t) return {a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,a[3]+(b[3]-a[3])*t} end
+local function pose(clip,t)
+ local fs=clip.frames;local last=fs[#fs][1];if clip.loop then t=t%last end
+ local a,b=fs[1],fs[#fs]
+ for i=2,#fs do if t&lt;=fs[i][1] then a=fs[i-1];b=fs[i];break elseif i==#fs then a=b end end
+ local span=b[1]-a[1];local f=span&gt;0 and math.clamp((t-a[1])/span,0,1) or 0;f=f*f*(3-2*f)
+ local result={};for _,k in keys do result[k]=lerp(a[2][k] or zero,b[2][k] or zero,f) end
+ return result
+end
+function M.Play(p,name)
+ if not p or not Clips[name] then return end
+ local s=states[p];if not s or s.char~=p.Character then s=setup(p) end
+ if not s then return end
+ if s.clip==name and os.clock()-s.start&lt;.23 then return end
+ s.previous=s.pose;s.clip=name;s.start=os.clock()
+end
+function M.Stop(p) M.Play(p,"Hold") end
+local function prop(s,p,show)
+ local hand=s.char:FindFirstChild("RightHand") or s.char:FindFirstChild("Right Arm")
+ if not show or not hand or not p:GetAttribute("Ready") then if s.prop then s.prop:Destroy();s.prop=nil end;return end
+ local index=p:GetAttribute("Equipped") or 1;local item=Config.Bricks[index];if not item then return end
+ if not s.prop or s.brick~=index then if s.prop then s.prop:Destroy() end;s.prop=Art.Brick(item,index);s.prop.Name="HeldBrickVisual";s.prop:ScaleTo(.78);s.prop.Parent=workspace;s.brick=index end
+ local offset=hand.Name=="Right Arm" and -hand.Size.Y*.47 or -hand.Size.Y*.18
+ s.prop:PivotTo(hand.CFrame*CFrame.new(0,offset,-.42)*CFrame.Angles(0,math.rad(90),0))
+end
+local function bind(p)
+ p.CharacterAdded:Connect(function(char) task.spawn(function() char:WaitForChild("Humanoid",5);task.wait(.4);if p.Character==char then setup(p) end end) end)
+ p.CharacterRemoving:Connect(function() local s=states[p];if s then reset(s);states[p]=nil end end)
+ if p.Character then task.defer(setup,p) end
+end
+for _,p in Players:GetPlayers() do bind(p) end
+Players.PlayerAdded:Connect(bind)
+Players.PlayerRemoving:Connect(function(p) local s=states[p];if s then reset(s) end;states[p]=nil end)
+local accumulated=0
+Run.PreSimulation:Connect(function(dt)
+ accumulated+=dt;if accumulated&lt;1/30 then return end;accumulated=0
+ local myRoot=localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+ for p,s in pairs(states) do
+  local root=s.char:FindFirstChild("HumanoidRootPart");local hum=s.char:FindFirstChildOfClass("Humanoid")
+  if not root or not hum or hum.Health&lt;=0 or (p~=localPlayer and (not myRoot or (myRoot.Position-root.Position).Magnitude&gt;100)) then
+   if not s.inactive then reset(s);s.inactive=true end
+  else
+   s.inactive=false
+   if not s.joints.RS then
+    if not s.lastRetry or os.clock()-s.lastRetry&gt;1 then s.lastRetry=os.clock();for _,o in s.char:GetDescendants() do if o:IsA("Motor6D") then for k,variants in pairs(names) do if table.find(variants,o.Name) and not s.joints[k] then s.joints[k]={motor=o,base=o.C0} end end end end end
+   end
+   local t=os.clock()-s.start
+   local clip=Clips[s.clip]
+   if s.clip=="Aim" and t&gt;=.18 then s.previous=s.pose;s.clip="Charge";s.start=os.clock();clip=Clips.Charge;t=0
+   elseif s.clip~="Charge" and not clip.loop and t&gt;=clip.frames[#clip.frames][1] then s.previous=s.pose;s.clip="Hold";s.start=os.clock();clip=Clips.Hold;t=0 end
+   local nextPose=pose(clip,t);local blend=math.clamp(t/.10,0,1)
+   local moving=hum.MoveDirection.Magnitude&gt;.12
+   for k,j in pairs(s.joints) do
+    local v=nextPose[k];if s.previous then v=lerp(s.previous[k] or zero,v,blend) end
+    if moving and s.clip=="Hold" and (k=="W" or k=="N" or k=="LS" or k=="LE") then v=zero end
+    if not s.joints.RE and k=="RS" then v={v[1]+(nextPose.RE[1] or 0)*.35,v[2],v[3]} end
+    if not s.joints.LE and k=="LS" then v={v[1]+(nextPose.LE[1] or 0)*.35,v[2],v[3]} end
+    local rot=CFrame.Angles(math.rad(v[1]),math.rad(v[2]),math.rad(v[3]))
+    if j.motor.Parent then j.motor.C0=CFrame.new(j.base.Position)*rot*j.base.Rotation end
+    s.pose[k]=v
+   end
+   local show=s.clip=="Hold" or s.clip=="Aim" or s.clip=="Charge" or (clip.release and t&lt;clip.release)
+   prop(s,p,show)
+  end
+ end
+end)
+return M
+</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="ServerScriptService" referent="RBX3">
+    <Properties>
+      <string name="Name">ServerScriptService</string>
+    </Properties>
+    <Item class="Script" referent="RBXV3200">
+      <Properties>
+        <string name="Name">BrickGame</string>
+        <ProtectedString name="Source">local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local Run=game:GetService("RunService")
+local DS=game:GetService("DataStoreService")
+local Http=game:GetService("HttpService")
+local C=require(RS:WaitForChild("Config"))
+local remote=Instance.new("RemoteEvent");remote.Name="BrickAction";remote.Parent=RS
+local fx=Instance.new("RemoteEvent");fx.Name="BrickFX";fx.Parent=RS
+local store=DS:GetDataStore(Run:IsStudio() and "BrickSmash_dev_v1" or "BrickSmash_live_v1")
+local session=Http:GenerateGUID(false)
+local profiles, windows, cooldown, charging, combo, inflight, saving={},{},{},{},{},{},{}
+local closing=false
+local P=require(RS:WaitForChild("Progression"))
+local syncExtended,onLoaded
+local function int(n,lo,hi,default)
+ if type(n)~="number" or n~=n or math.abs(n)==math.huge then return default end
+ return math.clamp(math.floor(n),lo,hi)
+end
+local function normalize(d)
+ d=type(d)=="table" and d or {}
+ local own={["1"]=true}
+ if type(d.Owned)=="table" then for i=2,#C.Bricks do if d.Owned[tostring(i)]==true then own[tostring(i)]=true end end end
+ local equip=int(d.Equipped,1,#C.Bricks,1);if not own[tostring(equip)] then equip=1 end
+ return P.Normalize(d,{Cash=int(d.Cash,0,1000000000000000,0),Strength=int(d.Strength,0,100000,0),Equipped=equip,Owned=own,Smashed=int(d.Smashed,0,1000000000,0),Best=int(d.Best,0,1000000000,0)})
+end
+local function state(p)
+ local q=profiles[p];if not q then return end
+ local d=q.data;p:SetAttribute("Cash",d.Cash);p:SetAttribute("Strength",d.Strength);p:SetAttribute("Equipped",d.Equipped);p:SetAttribute("Smashed",d.Smashed);p:SetAttribute("BestCombo",d.Best)
+ for i=1,#C.Bricks do p:SetAttribute("Owned"..i,d.Owned[tostring(i)]==true) end; if syncExtended then syncExtended(p) end
+end
+local function save(p,release)
+ local q=profiles[p];if not q or q.ephemeral then return true end
+ while saving[p] do task.wait(.1) end
+ if profiles[p]~=q then return false end
+ saving[p]=true
+ local snap=normalize(q.data)
+ local ok,out=pcall(function() return store:UpdateAsync("u"..p.UserId,function(old)
+  if type(old)~="table" or old.Session~=session then return nil end
+  return {Data=snap,Session=not release and session or nil,Lease=not release and os.time()+180 or 0,Version=1}
+ end) end)
+ saving[p]=nil
+ if not ok or not out then warn("BrickSmash save rejected",p.UserId);return false end
+ return true
+end
+local function load(p)
+ local ok,out=pcall(function() return store:UpdateAsync("u"..p.UserId,function(old)
+  if type(old)=="table" and old.Session and old.Session~=session and (tonumber(old.Lease) or 0)&gt;os.time() then return nil end
+  return {Data=normalize(type(old)=="table" and old.Data or nil),Session=session,Lease=os.time()+180,Version=1}
+ end) end)
+ if not ok or not out then
+  if Run:IsStudio() and not ok then warn("Studio: temporary data only; API unavailable");profiles[p]={data=normalize(),ephemeral=true}
+  else p:Kick("Data unavailable. Please rejoin.");return end
+ else profiles[p]={data=normalize(out.Data)} end
+ if not p.Parent then save(p,true);profiles[p]=nil;return end
+ if onLoaded then onLoaded(p) else state(p) end;p:SetAttribute("Ready",true)
+end
+-- load connection moved after initialization
+-- initial loads moved after initialization
+Players.PlayerRemoving:Connect(function(p) save(p,true);profiles[p]=nil;cooldown[p]=nil;charging[p]=nil;combo[p]=nil;inflight[p]=nil end)
+task.spawn(function() while not closing do task.wait(55);for p in pairs(profiles) do task.spawn(function() if not save(p,false) and p.Parent then p:Kick("Saving unavailable. Please rejoin.") end end) end end end)
+game:BindToClose(function() closing=true;local n=0;for p in pairs(profiles) do n+=1;task.spawn(function() save(p,true);n-=1 end) end;local t=os.clock();while n&gt;0 and os.clock()-t&lt;25 do task.wait(.1) end end)
+local world=Instance.new("Folder");world.Name="StarterNeighborhood";world.Parent=workspace
+local function part(name,sz,cf,col,mat,parent)
+ local p=Instance.new("Part");p.Name=name;p.Size=sz;p.CFrame=cf;p.Color=col;p.Material=mat or Enum.Material.SmoothPlastic;p.Anchored=true;p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=parent or world;return p
+end
+local function b(n,x,y,z,sx,sy,sz,col,m,parent) return part(n,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),col,m,parent) end
+local rgb=Color3.fromRGB
+b("Grass",0,-.5,0,170,1,160,rgb(104,180,105),Enum.Material.Grass)
+b("Road",0,.05,0,23,.2,145,rgb(54,62,72),Enum.Material.Asphalt)
+for i=-6,6 do b("Lane",0,.17,i*10, .45,.03,4,rgb(255,213,102)) end
+for _,x in {-15,15} do b("Sidewalk",x,.3,0,6,.6,145,rgb(198,204,210),Enum.Material.Concrete) end
+local function sign(txt,pos,sz)
+ local p=part("Sign",sz,CFrame.new(pos),rgb(25,42,65));local g=Instance.new("SurfaceGui");g.Face=Enum.NormalId.Front;g.PixelsPerStud=40;g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;g.Parent=p
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=txt;l.TextScaled=true;l.Font=Enum.Font.GothamBold;l.TextColor3=rgb(255,229,125);l.Parent=g
+end
+sign("BRICK SMASH  /  STARTER DISTRICT",Vector3.new(0,9,60),Vector3.new(23,3,.5))
+local spawn=Instance.new("SpawnLocation");spawn.Name="Start";spawn.Size=Vector3.new(7,.4,7);spawn.Position=Vector3.new(0,.6,49);spawn.Anchored=true;spawn.Neutral=true;spawn.Color=rgb(80,207,165);spawn.Parent=world
+local function pane(x,z,y,t,parent)
+ local w=C.Windows[t]
+ local p=b(w.Name,x,y,z,5,5,.32,w.Color or rgb(116,218,244),Enum.Material.Glass,parent);p.Transparency=.34
+ local h={HP=w.HP,Max=w.HP,Reward=w.Reward,Hits={},Pane=p,Alive=true,Zone=1,BaseColor=w.Color or rgb(116,218,244)};windows[p]=h;p:SetAttribute("HP",h.HP);p:SetAttribute("MaxHP",h.Max)
+ local g=Instance.new("BillboardGui");g.Size=UDim2.fromOffset(115,34);g.StudsOffset=Vector3.new(0,3.1,0);g.MaxDistance=65;g.Parent=p
+ local l=Instance.new("TextLabel");l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=rgb(20,35,52);l.BackgroundTransparency=.2;l.TextColor3=rgb(255,255,255);l.TextScaled=true;l.Font=Enum.Font.GothamBold;l.Text=w.HP.." / "..w.HP;l.Parent=g;h.Label=l
+ return p
+end
+local wallColors={rgb(247,222,170),rgb(167,213,225),rgb(234,184,164),rgb(191,203,174)}
+for i=1,8 do
+ local x=i&lt;=4 and -39 or 39;local z=-55+((i-1)%4)*29;local m=Instance.new("Model");m.Name="ChallengeHouse"..i;m.Parent=world
+ local wall=wallColors[(i-1)%4+1];local trim=rgb(246,245,232);local front=z+8
+ b("Foundation",x,.55,z,23,1.1,18,rgb(133,142,147),nil,m)
+ b("Back",x,5,z-8,22,9,1,wall,nil,m)
+ b("Left",x-10.5,5,z,1,9,16,wall,nil,m);b("Right",x+10.5,5,z,1,9,16,wall,nil,m)
+ b("Front lower",x,1.4,front,22,1.8,1,wall,nil,m);b("Front upper",x,8.1,front,22,3,1,wall,nil,m)
+ for _,dx in {-9,0,9} do b("Front pillar",x+dx,5,front,4,6,1,wall,nil,m) end
+ for _,dx in {-4.5,4.5} do
+  local wx=x+dx;pane(wx,front+.05,4.65,((i-1)*2+(dx&gt;0 and 1 or 0))%#C.Windows+1,m)
+  for _,dy in {-2.75,2.75} do b("Window trim",wx,4.65+dy,front+.25,5.7,.35,.65,trim,nil,m) end
+  for _,dd in {-2.75,2.75} do b("Window trim",wx+dd,4.65,front+.25,.35,5.7,.65,trim,nil,m) end
+ end
+ for _,side in {-1,1} do local roof=part("Roof",Vector3.new(13,.7,20),CFrame.new(x+side*5.5,11,z)*CFrame.Angles(0,0,math.rad(-side*19)),rgb(63,83,107),Enum.Material.Slate,m) end
+ b("Porch",x,.3,front+3,22,.6,6,rgb(173,174,175),nil,m)
+ for _,dx in {-8,8} do b("Planter",x+dx,.55,front+5,2,1,2,rgb(160,105,73),nil,m);local leaf=b("Shrub",x+dx,1.6,front+5,2.2,2,2.2,rgb(67,143,82),Enum.Material.Grass,m);leaf.Shape=Enum.PartType.Ball end
+end
+for _,x in {-19,19} do for z=-65,65,26 do
+ b("Lamp post",x,4,z,.42,8,.42,rgb(65,76,88),Enum.Material.Metal)
+ b("Lamp",x,8,z,1.4,.5,1.4,rgb(255,233,168),Enum.Material.Neon)
+ b("Tree trunk",x+math.sign(x)*5,2,z+9,.9,4,.9,rgb(113,79,50),Enum.Material.Wood)
+ local leaf=b("Tree crown",x+math.sign(x)*5,5,z+9,5,5,5,rgb(59,149,79),Enum.Material.Grass);leaf.Shape=Enum.PartType.Ball
+end end
+local function decorateZone(z)
+ local offset=(z-1)*250;local zoneColor=C.ZoneColors[z];local dark=zoneColor:Lerp(rgb(16,20,34),.50);local light=zoneColor:Lerp(rgb(255,255,255),.38)
+ local m=Instance.new("Model");m.Name=C.Zones[z];m.Parent=world
+ local function at(n,x,y,zz,sx,sy,sz,col,mat) return b(n,offset+x,y,zz,sx,sy,sz,col,mat,m) end
+ at("Terrain",0,-.5,0,170,1,160,zoneColor,z==5 and Enum.Material.Snow or Enum.Material.Concrete)
+ at("Central avenue",0,.12,0,23,.24,145,dark,Enum.Material.Asphalt)
+ for i=-6,6 do at("Lane",0,.25,i*10,.45,.03,4,light,Enum.Material.SmoothPlastic) end
+ for _,x in {-15,15} do at("Sidewalk",x,.3,0,6,.6,145,light,Enum.Material.Concrete) end
+ sign(C.Zones[z]:upper(),Vector3.new(offset,9,60),Vector3.new(23,3,.5))
+ for i=1,8 do
+  local x=i&lt;=4 and -39 or 39;local zz=-55+((i-1)%4)*29;local front=zz+8
+  local h=z==2 and (15+i%3*5) or z==3 and 12 or z==4 and 13 or z==7 and (19+i%3*5) or z==9 and 14 or 11
+  local facade=zoneColor:Lerp(i%2==0 and light or dark,.33)
+  at("Foundation",x,.55,zz,23,1.1,18,dark,Enum.Material.Concrete)
+  at("Back",x,h/2,zz-8,22,h,1,facade);at("Left",x-10.5,h/2,zz,1,h,16,facade);at("Right",x+10.5,h/2,zz,1,h,16,facade)
+  at("Facade lower",x,1.4,front,22,1.8,1,facade);at("Facade upper",x,(h+7)/2,front,22,h-7,1,facade)
+  for _,dx in {-9,0,9} do at("Columns",x+dx,5,front,4,6,1,dark,Enum.Material.Metal) end
+  for _,dx in {-4.5,4.5} do
+   local panePart=pane(offset+x+dx,front+.10,4.65,1,m);local w=windows[panePart];w.Zone=z;w.Max=math.floor(65*3.05^(z-1)*(1+i*.10));w.HP=w.Max;w.Reward=math.floor(42*3.25^(z-1)*(1+i*.09));w.BaseColor=light;panePart.Name=C.WindowNames[z];panePart.Color=light;panePart:SetAttribute("HP",w.HP);panePart:SetAttribute("MaxHP",w.Max);w.Label.Text=w.HP.." / "..w.Max
+   for _,dy in {-2.75,2.75} do at("Header",x+dx,4.65+dy,front+.3,5.7,.35,.65,light,Enum.Material.Metal) end
+   for _,dd in {-2.75,2.75} do at("Trim",x+dx+dd,4.65,front+.3,.35,5.7,.65,light,Enum.Material.Metal) end
+  end
+  at("Roof cap",x,h+.35,zz,24,.7,19,dark,Enum.Material.Metal)
+  if z==2 or z==7 then for y=10,h-2,3 do at("Upper glass band",x,y,front+.6,17,1.8,.18,light,z==7 and Enum.Material.Neon or Enum.Material.Glass) end
+  elseif z==3 then at("Pool",x, .22,zz+13,14,.4,5,rgb(78,198,225),Enum.Material.Glass);at("Canopy",x,8,front+2,21,.5,4,light)
+  elseif z==4 or z==9 then for k=-1,1 do at("Vent stack",x+k*5,h+2,zz-3,2,4,2,light,Enum.Material.Metal) end
+  elseif z==5 or z==6 or z==10 then for k=-1,1 do local o=at("Crystal spire",x+k*6,h+1.6,zz,1.8,3.3,1.8,light,Enum.Material.Neon);o.CFrame*=CFrame.Angles(.2,0,k*.25) end
+  elseif z==8 then for k=-1,1 do at("Sky pillar",x+k*6,h+1.5,zz,1.6,3,1.6,light,Enum.Material.Marble) end end
+ end
+ for _,x in {-19,19} do for zz=-65,65,26 do at("Street light",x,4,zz,.45,8,.45,dark,Enum.Material.Metal);at("Glow",x,8,zz,1.4,.5,1.4,light,Enum.Material.Neon) end end
+ local bp=pane(offset,-65,8,3,m);bp.Size=Vector3.new(15,12,.65);bp.Name="BOSS • "..C.WindowNames[z];bp.Color=light
+ local bw=windows[bp];bw.Zone=z;bw.Boss=true;bw.BaseColor=light;bw.Max=math.floor(1600*3.05^(z-1));bw.HP=bw.Max;bw.Reward=math.floor(900*3.25^(z-1));bp:SetAttribute("HP",bw.Max);bp:SetAttribute("MaxHP",bw.Max);bw.Label.Text="BOSS "..bw.Max
+ for _,x in {-8,8} do at("Boss pillar",x,8,-65,1.2,15,1.7,dark,Enum.Material.Metal) end
+ at("Boss base",0,1,-65,18,2,4,dark,Enum.Material.Metal)
+end
+for z=2,#C.Zones do decorateZone(z) end
+
+local function notify(p,msg) fx:FireClient(p,"Notice",msg) end
+local MS=game:GetService("MarketplaceService")
+local Messaging=game:GetService("MessagingService")
+
+local official={}
+local currentZone={}
+local eventStore=DS:GetDataStore(Run:IsStudio() and "BrickSmash_events_dev" or "BrickSmash_events_live")
+local event={Name="",Until=0,Mult=1,Id=""}
+local eventTopic=Run:IsStudio() and "BrickSmash_event_dev_v2" or "BrickSmash_event_live_v2"
+local function applyEvent(e)
+ if type(e)~="table" or type(e.Until)~="number" or type(e.Mult)~="number" or type(e.Id)~="string" or type(e.Name)~="string" then return end
+ if e.Until&gt;os.time()+600 or e.Mult&lt;1 or e.Mult&gt;1000 then return end
+ event=e;workspace:SetAttribute("EventName",e.Until&gt;os.time() and e.Name or "");workspace:SetAttribute("EventUntil",e.Until);workspace:SetAttribute("EventMult",e.Mult)
+end
+local function pullEvent() local ok,e=pcall(function() return eventStore:GetAsync("active") end);if ok and e then applyEvent(e) end end
+task.spawn(function() pcall(function() Messaging:SubscribeAsync(eventTopic,function() pullEvent() end) end);pullEvent();while not closing do task.wait(35);pullEvent();if event.Until&lt;=os.time() then workspace:SetAttribute("EventName","") end end end)
+local function mult() return event.Until&gt;os.time() and event.Mult or 1 end
+local function has(p,key) local q=profiles[p];return q and P.Has(q.data,key,official[p]) or false end
+local function slots(p) return has(p,"PetSlot") and 4 or 3 end
+local function petBonus(p) return P.PetBonus(profiles[p].data,slots(p)) end
+local function refreshPasses(p)
+ local o={};official[p]=o
+ for key,item in pairs(C.Passes) do if item.Id&gt;0 then local ok,bought=pcall(function() return MS:UserOwnsGamePassAsync(p.UserId,item.Id) end);o[key]=ok and bought or false end end
+ if profiles[p] then state(p) end
+end
+MS.PromptGamePassPurchaseFinished:Connect(function(p,id,bought) if bought then task.spawn(refreshPasses,p) end end)
+local function cashAdd(d,v) d.Cash=math.clamp(d.Cash+math.floor(v),0,1e15) end
+local function zoneAt(pos)
+ local z=math.floor((pos.X+125)/250)+1
+ if z&lt;1 or z&gt;#C.Zones or math.abs(pos.X-(z-1)*250)&gt;85 or math.abs(pos.Z)&gt;82 then return nil end
+ return z
+end
+local function teleport(p,z)
+ local c=p.Character;if c then c:PivotTo(CFrame.new((z-1)*250,4,49)) end
+ currentZone[p]=z;p:SetAttribute("CurrentZone",z)
+end
+syncExtended=function(p)
+ local q=profiles[p];if not q then return end
+ local d=q.data;P.SyncPeriod(d)
+ p:SetAttribute("Zone",d.Zone);p:SetAttribute("Rebirths",d.Rebirths);p:SetAttribute("RebirthCost",P.RebirthCost(d));p:SetAttribute("TrainCost",P.TrainCost(d));p:SetAttribute("DailyLeft",math.max(0,d.Daily+86400-os.time()));p:SetAttribute("QuestProgress",math.clamp(d.Smashed-d.QuestBase,0,10));p:SetAttribute("QuestClaim",d.QuestClaim);p:SetAttribute("WeekProgress",math.clamp(d.Smashed-d.WeekBase,0,100));p:SetAttribute("WeekClaim",d.WeekClaim);p:SetAttribute("Played",d.Played);p:SetAttribute("PlayClaim",d.PlayClaim);p:SetAttribute("OfflinePending",d.OfflinePending);p:SetAttribute("Perfect",d.Perfect);p:SetAttribute("Bosses",d.Bosses);p:SetAttribute("Tutorial",d.Tutorial);p:SetAttribute("LowFX",d.Settings.LowFX);p:SetAttribute("Admin",P.IsAdmin(p));p:SetAttribute("PetSlots",slots(p))
+ for i=1,#C.Pets do p:SetAttribute("Pet"..i,d.Pets[tostring(i)] or 0);p:SetAttribute("PetEq"..i,table.find(d.PetEquip,i)~=nil) end
+ for i=1,#C.Bricks do p:SetAttribute("Mutation"..i,d.Mutations[tostring(i)] or 0) end
+ for i=1,#C.Zones do p:SetAttribute("Seen"..i,d.Index[tostring(i)]==true) end
+ for k in pairs(C.Passes) do p:SetAttribute("Pass"..k,has(p,k)) end
+end
+onLoaded=function(p)
+ local q=profiles[p];if not q then return end;local d=q.data
+ if d.LastSeen&gt;0 then d.OfflinePending=math.min(100000,d.OfflinePending+math.min(3600,math.max(0,os.time()-d.LastSeen))*math.max(1,d.Zone-1)) end
+ d.LastSeen=os.time();P.SyncPeriod(d);currentZone[p]=1;p:SetAttribute("CurrentZone",1);task.spawn(refreshPasses,p)
+ p.CharacterAdded:Connect(function() task.wait(.4);if profiles[p] then teleport(p,currentZone[p] or 1) end end)
+ state(p)
+end
+task.spawn(function()
+ while not closing do task.wait(15)
+  for p,q in pairs(profiles) do
+   local d=q.data;d.Played+=15;d.LastSeen=os.time()
+   local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if root then local z=zoneAt(root.Position);if not z or z&gt;d.Zone then teleport(p,currentZone[p] or 1) else currentZone[p]=z;p:SetAttribute("CurrentZone",z) end end
+   state(p)
+  end
+ end
+end)
+Players.PlayerRemoving:Connect(function(p) official[p]=nil;currentZone[p]=nil end)
+local function admin(p,arg)
+ if not P.IsAdmin(p) or type(arg)~="table" or type(arg.Cmd)~="string" then return end
+ local cmd=arg.Cmd
+ if cmd=="Event" or cmd=="Stop" then
+  local index=int(arg.Event,1,#C.EventNames,1);local duration=int(arg.Duration,10,600,60);local multiplier=int(arg.Mult,1,1000,2)
+  if multiplier&gt;25 and arg.Confirm~="CONFIRM" then notify(p,"Confirm extreme multiplier first");return end
+  local e={Name=cmd=="Stop" and "" or C.EventNames[index],Until=cmd=="Stop" and 0 or os.time()+duration,Mult=cmd=="Stop" and 1 or multiplier,Id=Http:GenerateGUID(false)}
+  local ok=pcall(function() eventStore:UpdateAsync("active",function() return e end) end)
+  if ok or Run:IsStudio() then applyEvent(e);if ok then pcall(function() Messaging:PublishAsync(eventTopic,e.Id) end) end;notify(p,"Event updated") else notify(p,"Global event unavailable") end
+  return
+ end
+ local id=int(arg.UserId,1,9007199254740991,0);if id==0 then return end
+ local key=arg.Key;local amount=int(arg.Amount,0,1000000000,0)
+ local function edit(d)
+  if cmd=="Cash" then cashAdd(d,amount)
+  elseif cmd=="Strength" then d.Strength=math.min(100000,d.Strength+amount)
+  elseif cmd=="Brick" and C.Bricks[amount] then d.Owned[tostring(amount)]=true;d.Zone=math.max(d.Zone,C.Bricks[amount].Zone)
+  elseif cmd=="Pet" and C.Pets[amount] then local k=tostring(amount);d.Pets[k]=math.min(999,(d.Pets[k] or 0)+1)
+  elseif (cmd=="Grant" or cmd=="Revoke") and type(key)=="string" and C.Passes[key] then if cmd=="Revoke" then d.Entitlements[key]=nil else d.Entitlements[key]=amount==0 and true or os.time()+math.min(amount,31536000) end
+  else return false end
+  return true
+ end
+ local target=Players:GetPlayerByUserId(id);local q=target and profiles[target]
+ if q then if edit(q.data) then state(target);task.spawn(save,target,false);notify(p,"Administrative grant applied");warn("Admin",p.UserId,cmd,id,amount,key) end
+ else
+  local ok,out=pcall(function() return store:UpdateAsync("u"..id,function(old)
+   if type(old)=="table" and old.Session and (old.Lease or 0)&gt;os.time() then return nil end
+   local d=normalize(type(old)=="table" and old.Data or nil);if not edit(d) then return nil end
+   return {Data=d,Version=2,Lease=0}
+  end) end);notify(p,ok and out and "Offline grant saved" or "Offline grant unavailable / active elsewhere");if ok and out then warn("Offline admin",p.UserId,cmd,id,amount,key) end
+ end
+end
+local function progression(p,action,arg)
+ local q=profiles[p];local d=q.data
+ if action=="Zone" then
+  if type(arg)~="number" or arg%1~=0 or not C.Zones[arg] then return true end
+  if arg&gt;d.Zone then if arg~=d.Zone+1 or d.Cash&lt;C.ZoneCost[arg] then notify(p,"Unlock previous zone / need more cash");return true end;d.Cash-=C.ZoneCost[arg];d.Zone=arg;d.Tutorial=math.max(d.Tutorial,6) end
+  teleport(p,arg);state(p)
+ elseif action=="Egg" then
+  local z=d.Zone;local cost=math.max(250,math.floor(C.ZoneCost[z]*.12));if d.Cash&lt;cost then notify(p,"Not enough cash");return true end
+  local id=math.random()&lt;.2 and math.min(#C.Pets,z+1) or z;local k=tostring(id);if (d.Pets[k] or 0)&gt;=999 then return true end;d.Cash-=cost;d.Pets[k]=(d.Pets[k] or 0)+1;notify(p,"HATCHED: "..C.Pets[id]);state(p);fx:FireAllClients("Pose",p.UserId,"Hatch")
+ elseif action=="PetEquip" then
+  if type(arg)=="number" and C.Pets[arg] and d.Pets[tostring(arg)] then local i=table.find(d.PetEquip,arg);if i then table.remove(d.PetEquip,i) elseif #d.PetEquip&lt;slots(p) then table.insert(d.PetEquip,arg) end;state(p) end
+ elseif action=="PetBest" then
+  table.clear(d.PetEquip);for i=#C.Pets,1,-1 do if d.Pets[tostring(i)] then table.insert(d.PetEquip,i);if #d.PetEquip&gt;=slots(p) then break end end end;state(p)
+ elseif action=="Mutate" then
+  local cost=math.max(500,math.floor(C.Bricks[d.Equipped].Cost*.35));if d.Cash&lt;cost then notify(p,"Not enough cash");return true end
+  d.Cash-=cost;d.Mutations[tostring(d.Equipped)]=math.random(1,#C.Mutations);notify(p,"MUTATION: "..C.Mutations[d.Mutations[tostring(d.Equipped)]]);state(p)
+ elseif action=="Rebirth" then
+  if arg~="CONFIRM" or d.Cash&lt;P.RebirthCost(d) or d.Rebirths&gt;=10000 then return true end
+  d.Rebirths+=1;d.Cash=0;d.Strength=0;d.Zone=1;d.Owned={["1"]=true};d.Equipped=1;d.Mutations={};teleport(p,1);state(p);notify(p,"REBIRTH COMPLETE!");fx:FireAllClients("Pose",p.UserId,"Rebirth")
+ elseif action=="Daily" then
+  if os.time()-d.Daily&gt;=86400 then d.Daily=os.time();cashAdd(d,250*d.Zone);state(p);notify(p,"Daily reward claimed") end
+ elseif action=="Quest" then
+  P.SyncPeriod(d);if d.QuestClaim==0 and d.Smashed-d.QuestBase&gt;=10 then d.QuestClaim=1;cashAdd(d,350*d.Zone);state(p);notify(p,"Daily quest completed!") end
+ elseif action=="Weekly" then
+  P.SyncPeriod(d);if d.WeekClaim==0 and d.Smashed-d.WeekBase&gt;=100 then d.WeekClaim=1;cashAdd(d,2500*d.Zone);state(p) end
+ elseif action=="Playtime" then
+  local tier=math.floor(d.Played/600);if tier&gt;d.PlayClaim then d.PlayClaim+=1;cashAdd(d,200*d.Zone);state(p) end
+ elseif action=="Offline" then
+  if d.OfflinePending&gt;0 then cashAdd(d,d.OfflinePending);d.OfflinePending=0;state(p) end
+ elseif action=="TutorialSkip" then d.Tutorial=7;state(p)
+ elseif action=="LowFX" then d.Settings.LowFX=arg==true;state(p)
+ elseif action=="Admin" then admin(p,arg)
+ else return false end
+ return true
+end
+MS.ProcessReceipt=function(receipt)
+ local p=Players:GetPlayerByUserId(receipt.PlayerId);local q=p and profiles[p];if not q or q.ephemeral then return Enum.ProductPurchaseDecision.NotProcessedYet end
+ local item;for _,v in pairs(C.Products) do if v.Id&gt;0 and v.Id==receipt.ProductId then item=v;break end end
+ if not item then return Enum.ProductPurchaseDecision.NotProcessedYet end
+ local key=tostring(receipt.PurchaseId);if q.data.Receipts[key] then return Enum.ProductPurchaseDecision.PurchaseGranted end
+ while saving[p] do task.wait(.1) end
+ if profiles[p]~=q or not p.Parent then return Enum.ProductPurchaseDecision.NotProcessedYet end
+ if q.data.Receipts[key] then return Enum.ProductPurchaseDecision.PurchaseGranted end
+ saving[p]=true;local snap=normalize(q.data);snap.Receipts[key]=true;cashAdd(snap,item.Cash)
+ local ok,out=pcall(function() return store:UpdateAsync("u"..p.UserId,function(old)
+  if type(old)~="table" or old.Session~=session then return nil end
+  return {Data=snap,Session=session,Lease=os.time()+180,Version=2}
+ end) end)
+ if ok and out then if not q.data.Receipts[key] then cashAdd(q.data,item.Cash);q.data.Receipts[key]=true end;state(p) end
+ saving[p]=nil
+ return ok and out and Enum.ProductPurchaseDecision.PurchaseGranted or Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
+local function hit(p,w,damage,quality)
+ if not w.Alive or saving[p] then return end
+ local q=profiles[p];if not q then return end
+ if w.Zone&gt;q.data.Zone then return end; local dealt=math.min(w.HP,damage);w.HP-=dealt;w.Hits[p.UserId]=(w.Hits[p.UserId] or 0)+dealt;q.data.TotalDamage+=dealt;q.data.Index[tostring(w.Zone)]=true;q.data.Tutorial=math.max(q.data.Tutorial,1);if quality=="PERFECT" then q.data.Perfect+=1 end
+ local c=combo[p] or {n=0,t=0};c.n=os.clock()-c.t&lt;=5 and c.n+1 or 1;c.t=os.clock();combo[p]=c;q.data.Best=math.max(q.data.Best,c.n);p:SetAttribute("Combo",c.n)
+ w.Pane:SetAttribute("HP",w.HP);w.Label.Text=w.HP.." / "..w.Max;w.Pane.Color=w.BaseColor:Lerp(rgb(230,240,255),1-w.HP/w.Max)
+ fx:FireAllClients("Impact",w.Pane.Position,dealt,quality,w.HP&lt;=0)
+ if w.HP&lt;=0 then
+  w.Alive=false;w.Pane.Transparency=1;w.Pane.CanCollide=false;w.Pane.CanQuery=false;w.Label.Visible=false
+  for _,other in Players:GetPlayers() do
+   local amount=w.Hits[other.UserId];local o=profiles[other]
+   if amount and o then
+    local cc=combo[other];local mult=1+math.min(cc and cc.n or 0,20)*.025
+    local reward=math.max(1,math.floor(w.Reward*amount/w.Max*mult*(1+o.data.Rebirths*.15+petBonus(other))*(has(other,"Insurance") and 2 or 1)*(has(other,"VIP") and 1.15 or 1)*((event.Until&gt;os.time()) and event.Mult or 1)));cashAdd(o.data,reward);if other==p then o.data.Smashed+=1;o.data.Tutorial=math.max(o.data.Tutorial,2) end;if w.Boss then o.data.Bosses+=1;fx:FireAllClients("Pose",other.UserId,"Victory") end;state(other);notify(other,"WINDOW DESTROYED!  +$"..reward.." INSURANCE")
+   end
+  end
+  task.delay(w.Boss and 35 or 5,function() w.HP=w.Max;w.Hits={};w.Alive=true;w.Pane.CanCollide=true;w.Pane.CanQuery=true;w.Pane.Transparency=.34;w.Pane.Color=w.BaseColor;w.Pane:SetAttribute("HP",w.Max);w.Label.Text=w.Max.." / "..w.Max;w.Label.Visible=true end)
+ end
+ state(p)
+end
+local function validVec(v) return typeof(v)=="Vector3" and v.X==v.X and v.Y==v.Y and v.Z==v.Z and math.abs(v.X)&lt;100000 and math.abs(v.Y)&lt;100000 and math.abs(v.Z)&lt;100000 end
+local limits={}
+remote.OnServerEvent:Connect(function(p,action,arg)
+ local q=profiles[p];if not q or closing or type(action)~="string" then return end
+ local now=os.clock();local rate=limits[p] or {t=now,n=0};if now-rate.t&gt;=1 then rate={t=now,n=0} end;rate.n+=1;limits[p]=rate;if rate.n&gt;12 then return end
+ local d=q.data
+ if saving[p] and action~="Cancel" then return end; if progression(p,action,arg) then return end
+ if action=="Buy" then
+  if type(arg)~="number" or arg%1~=0 or not C.Bricks[arg] then return end
+  local key=tostring(arg);local item=C.Bricks[arg];if item.Zone&gt;d.Zone then notify(p,"Zone locked");return end;if not d.Owned[key] then if d.Cash&lt;item.Cost then notify(p,"Not enough Insurance Cash");return end;d.Cash-=item.Cost;d.Owned[key]=true;d.Tutorial=math.max(d.Tutorial,3) end;d.Equipped=arg;state(p);notify(p,item.Name.." equipped")
+ elseif action=="Train" then
+  local cost=50+d.Strength*25;if d.Cash&gt;=cost and d.Strength&lt;100000 then d.Cash-=cost;d.Strength=math.min(100000,d.Strength+(has(p,"Strength") and 2 or 1));d.Tutorial=math.max(d.Tutorial,4);state(p);notify(p,"Strength +1");fx:FireAllClients("Pose",p.UserId,"Train") else notify(p,"Training unavailable / insufficient cash") end
+ elseif action=="Begin" then
+  if not inflight[p] and now-(cooldown[p] or -100)&gt;=C.Cooldown and not charging[p] then charging[p]=now;fx:FireAllClients("Pose",p.UserId,"Aim") end
+ elseif action=="Cancel" then charging[p]=nil;fx:FireAllClients("Pose",p.UserId,"Hold")
+ elseif action=="Throw" then
+  local start=charging[p];charging[p]=nil; if start and now-start&gt;8 then return end
+  if not start or inflight[p] or now-(cooldown[p] or -100)&lt;C.Cooldown or not validVec(arg) then return end
+  local char=p.Character;local root=char and char:FindFirstChild("HumanoidRootPart");local hum=char and char:FindFirstChildOfClass("Humanoid");if not root or not hum or hum.Health&lt;=0 then return end
+  local z=zoneAt(root.Position);if not z or z&gt;d.Zone then return end;local origin=root.Position+Vector3.new(0,1.5,0);local delta=arg-origin;if delta.Magnitude&lt;1 then return end
+  local dir=delta.Unit;local item=C.Bricks[d.Equipped];local power=math.clamp((now-start)/C.ChargeTime,.20,1)
+  local quality=power&gt;=.98 and "PERFECT" or power&gt;=.78 and "GREAT" or power&gt;=.45 and "GOOD" or "WEAK"
+  local crit=math.random()&lt;item.Crit;if crit then quality="CRITICAL" end
+  local damage=math.max(1,math.floor((item.Damage+d.Strength*3)*(.6+.65*power)*(crit and 1.5 or 1)*(1+petBonus(p)+d.Rebirths*.10)*(d.Mutations[tostring(d.Equipped)] and 1.12 or 1)*mult()))
+  local vel=dir*item.Speed*(.65+.35*power)+Vector3.new(0,3,0)
+  cooldown[p]=now;inflight[p]=true;fx:FireAllClients("Pose",p.UserId,item.Tier&gt;=4 and "Heavy" or quality=="PERFECT" and "Perfect" or "Throw");task.wait(.13);if not profiles[p] or closing then inflight[p]=nil;return end;fx:FireAllClients("Throw",origin,vel,d.Equipped,p.UserId)
+  task.spawn(function()
+   local pos=origin;local distance=0;local elapsed=0;local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={world}
+   local landed=false
+   while elapsed&lt;2 and distance&lt;C.MaxRange and profiles[p] and not closing do
+    local dt=math.min(Run.Heartbeat:Wait(),.1);elapsed+=dt;local nextPos=pos+vel*dt-Vector3.new(0,C.Gravity*dt*dt/2,0);local seg=nextPos-pos;local left=C.MaxRange-distance;if seg.Magnitude&gt;left then seg=seg.Unit*left end
+    local result=workspace:Raycast(pos,seg,params);if result then local w=windows[result.Instance];if w and w.Alive and w.Zone==z then hit(p,w,damage,quality);landed=true end;break end
+    distance+=seg.Magnitude;pos=nextPos;vel-=Vector3.new(0,C.Gravity*dt,0)
+   end
+   if not landed and p.Parent then combo[p]=nil;p:SetAttribute("Combo",0) end
+   inflight[p]=nil;fx:FireAllClients("Stop",p.UserId)
+  end)
+ end
+end)
+Players.PlayerRemoving:Connect(function(p) limits[p]=nil end)
+task.spawn(function() while not closing do task.wait(.5);for p,c in pairs(combo) do if os.clock()-c.t&gt;5 then combo[p]=nil;if p.Parent then p:SetAttribute("Combo",0) end end end;for p,t in pairs(charging) do if os.clock()-t&gt;8 then charging[p]=nil;if p.Parent then fx:FireAllClients("Pose",p.UserId,"Hold") end end end end end)
+
+Players.PlayerAdded:Connect(load)
+for _,p in Players:GetPlayers() do task.spawn(load,p) end</ProtectedString>
+      </Properties>
+    </Item>
+  </Item>
+  <Item class="StarterPlayer" referent="RBX5">
+    <Properties>
+      <string name="Name">StarterPlayer</string>
+    </Properties>
+    <Item class="StarterPlayerScripts" referent="RBX6">
+      <Properties>
+        <string name="Name">StarterPlayerScripts</string>
+      </Properties>
+      <Item class="LocalScript" referent="RBXV3201">
+        <Properties>
+          <string name="Name">BrickClient</string>
+          <ProtectedString name="Source">local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local CAS=game:GetService("ContextActionService")
+local UIS=game:GetService("UserInputService")
+local Tween=game:GetService("TweenService")
+local Run=game:GetService("RunService")
+local Debris=game:GetService("Debris")
+
+local p=Players.LocalPlayer;local C=require(RS:WaitForChild("Config"));local remote=RS:WaitForChild("BrickAction");local fx=RS:WaitForChild("BrickFX")
+local Art=require(RS:WaitForChild("Art"))
+local Anim=require(RS:WaitForChild("AnimationController"))
+local gui=Instance.new("ScreenGui");gui.Name="BrickHUD";gui.ResetOnSpawn=false;gui.Parent=p:WaitForChild("PlayerGui")
+local rgb=Color3.fromRGB;local navy=rgb(21,35,54);local mint=rgb(91,224,173);local white=rgb(245,249,255)
+local function corner(o,n) local c=Instance.new("UICorner");c.CornerRadius=UDim.new(0,n or 12);c.Parent=o end
+local function frame(parent,size,pos,color) local f=Instance.new("Frame");f.Size=size;f.Position=pos;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=parent;corner(f);return f end
+local function label(parent,txt,size,pos,ts) local l=Instance.new("TextLabel");l.Text=txt;l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.TextColor3=white;l.Font=Enum.Font.GothamBold;l.TextSize=ts or 17;l.TextWrapped=true;l.Parent=parent;return l end
+local function button(parent,txt,size,pos,fn) local b=Instance.new("TextButton");b.Text=txt;b.Size=size;b.Position=pos;b.BackgroundColor3=rgb(48,79,104);b.TextColor3=white;b.Font=Enum.Font.GothamBold;b.TextSize=16;b.TextWrapped=true;b.Parent=parent;corner(b);b.Activated:Connect(fn);return b end
+local hud=frame(gui,UDim2.fromOffset(276,112),UDim2.fromOffset(16,16),navy)
+local money=label(hud,"INSURANCE  $0",UDim2.new(1,0,0,35),UDim2.fromOffset(0,5),23);money.TextColor3=mint
+local stats=label(hud,"Loading...",UDim2.new(1,-14,0,55),UDim2.fromOffset(7,44),15)
+local menu=frame(gui,UDim2.fromOffset(112,98),UDim2.fromOffset(16,140),navy)
+local shop=frame(gui,UDim2.new(.86,0,.68,0),UDim2.fromScale(.5,.5),navy);shop.AnchorPoint=Vector2.new(.5,.5);shop.Visible=false
+local max=Instance.new("UISizeConstraint");max.MaxSize=Vector2.new(470,480);max.Parent=shop
+label(shop,"BRICK WORKSHOP",UDim2.new(1,-70,0,52),UDim2.fromOffset(10,0),23)
+button(shop,"X",UDim2.fromOffset(40,35),UDim2.new(1,-48,0,8),function() shop.Visible=false end)
+button(menu,"BRICKS",UDim2.new(1,-12,0,39),UDim2.fromOffset(6,6),function() shop.Visible=not shop.Visible end)
+button(menu,"TRAIN",UDim2.new(1,-12,0,39),UDim2.fromOffset(6,52),function() remote:FireServer("Train") end)
+local scroll=Instance.new("ScrollingFrame");scroll.Size=UDim2.new(1,-20,1,-65);scroll.Position=UDim2.fromOffset(10,55);scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.Parent=shop
+local list=Instance.new("UIListLayout");list.Padding=UDim.new(0,7);list.Parent=scroll
+local rows={}
+for i,item in ipairs(C.Bricks) do
+ local card=frame(scroll,UDim2.new(1,-6,0,65),UDim2.new(),rgb(36,55,77));card.LayoutOrder=i
+ local vp=Instance.new("ViewportFrame");vp.Size=UDim2.fromOffset(46,46);vp.Position=UDim2.fromOffset(4,9);vp.BackgroundTransparency=1;vp.Parent=card;local cam=Instance.new("Camera");cam.CFrame=CFrame.lookAt(Vector3.new(2,1.6,2.5),Vector3.zero);cam.Parent=vp;vp.CurrentCamera=cam;local mesh=Art.Brick(item,i);mesh.Parent=vp
+ local l=label(card,item.Name.."\nDMG "..item.Damage,UDim2.new(1,-155,1,0),UDim2.fromOffset(50,0),15);l.TextXAlignment=Enum.TextXAlignment.Left
+ local b=button(card,"$"..item.Cost,UDim2.fromOffset(92,42),UDim2.new(1,-99,0,11),function() remote:FireServer("Buy",i) end);rows[i]=b
+end
+local tip=label(gui,"Hold to charge • release to throw",UDim2.new(1,0,0,24),UDim2.new(0,0,1,-86),16)
+local meter=frame(gui,UDim2.fromOffset(230,14),UDim2.new(.5,-115,1,-55),navy);local fill=frame(meter,UDim2.fromScale(0,1),UDim2.new(),mint)
+local cross=label(gui,"+",UDim2.fromOffset(36,36),UDim2.new(.5,-18,.5,-18),32)
+local notice=label(gui,"",UDim2.new(.8,0,0,54),UDim2.new(.1,0,.13,0),22);notice.TextColor3=mint
+local version=0
+local function announce(msg) version+=1;local v=version;notice.Text=msg;task.delay(2.5,function() if v==version then notice.Text="" end end) end
+local function refresh()
+ local i=p:GetAttribute("Equipped") or 1;money.Text="INSURANCE  $"..(p:GetAttribute("Cash") or 0)
+ stats.Text=C.Bricks[i].Name.."  |  STR "..(p:GetAttribute("Strength") or 0).."\nCOMBO x"..(p:GetAttribute("Combo") or 0).."  •  SMASHED "..(p:GetAttribute("Smashed") or 0)
+ for j,b in ipairs(rows) do b.Text=j==i and "EQUIPPED" or p:GetAttribute("Owned"..j) and "EQUIP" or "$"..C.Bricks[j].Cost;b.BackgroundColor3=j==i and rgb(33,137,106) or rgb(48,79,104) end
+end
+for _,a in {"Cash","Strength","Equipped","Combo","Smashed","Ready","Owned1","Owned2","Owned3","Owned4","Owned5"} do p:GetAttributeChangedSignal(a):Connect(refresh) end;refresh()
+local started=nil
+local function aim()
+ local cam=workspace.CurrentCamera;local pos=cam.ViewportSize/2
+ if UIS.MouseEnabled and not UIS.TouchEnabled then pos=UIS:GetMouseLocation()-Vector2.new(0,game:GetService("GuiService"):GetGuiInset().Y) end
+ local ray=cam:ViewportPointToRay(pos.X,pos.Y);local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances=p.Character and {p.Character} or {}
+ local h=workspace:Raycast(ray.Origin,ray.Direction*160,params);return h and h.Position or ray.Origin+ray.Direction*110
+end
+local function throw(_,inputState)
+ if inputState==Enum.UserInputState.Begin then
+  if shop.Visible or gui:GetAttribute("MenuOpen") or not p:GetAttribute("Ready") then return Enum.ContextActionResult.Pass end
+  if not started then started=os.clock();Anim.Play(p,"Aim");remote:FireServer("Begin") end
+ elseif inputState==Enum.UserInputState.End then
+  if started then local held=os.clock()-started;started=nil;local item=C.Bricks[p:GetAttribute("Equipped") or 1];Anim.Play(p,item.Tier&gt;=4 and "Heavy" or held&gt;=C.ChargeTime*.98 and "Perfect" or "Throw");remote:FireServer("Throw",aim());fill.Size=UDim2.fromScale(0,1) end
+ elseif inputState==Enum.UserInputState.Cancel then started=nil;Anim.Stop(p);remote:FireServer("Cancel");fill.Size=UDim2.fromScale(0,1) end
+ return Enum.ContextActionResult.Sink
+end
+CAS:BindAction("BrickThrow",throw,true,Enum.UserInputType.MouseButton1,Enum.KeyCode.ButtonR2,Enum.KeyCode.F)
+CAS:SetTitle("BrickThrow","THROW");CAS:SetPosition("BrickThrow",UDim2.new(1,-95,1,-155))
+local visuals={};local shards={};local rng=Random.new()
+local function piece(color,size)
+ local o=Instance.new("Part");o.Size=size;o.Color=color;o.Anchored=true;o.CanCollide=false;o.CanTouch=false;o.CanQuery=false;o.Material=Enum.Material.Neon;o.Parent=workspace;return o
+end
+Run.RenderStepped:Connect(function(dt)
+ if started then fill.Size=UDim2.fromScale(math.clamp((os.clock()-started)/C.ChargeTime,0,1),1) end
+ for j=#visuals,1,-1 do local v=visuals[j];v.t+=dt;if v.t&gt;1.15 then v.o:Destroy();table.remove(visuals,j) else local pos=v.origin+v.vel*v.t-Vector3.new(0,C.Gravity*v.t*v.t/2,0);v.o:PivotTo(CFrame.new(pos)*CFrame.Angles(v.t*8,v.t*4,0)) end end
+end)
+fx.OnClientEvent:Connect(function(kind,a,b,c,d)
+ if kind=="Pose" then local who=Players:GetPlayerByUserId(a);if who then Anim.Play(who,b) end elseif kind=="Notice" then announce(a)
+ elseif kind=="Throw" then
+  if #visuals&gt;=18 then return end;local item=C.Bricks[c];if not item then return end;local o=Art.Brick(item,c);o.Parent=workspace;table.insert(visuals,{o=o,origin=a,vel=b,t=0,owner=d})
+ elseif kind=="Stop" then for j=#visuals,1,-1 do if visuals[j].owner==a then visuals[j].o:Destroy();table.remove(visuals,j) end end
+ elseif kind=="Impact" then
+  local n=p:GetAttribute("LowFX") and 3 or (d and 12 or 4)
+  for i=1,n do
+   local o=table.remove(shards) or piece(rgb(157,229,255),Vector3.new(.15,.45,.08));o.Parent=workspace;o.Transparency=.1;o.CFrame=CFrame.new(a)*CFrame.Angles(rng:NextNumber(),rng:NextNumber(),rng:NextNumber())
+   local dest=a+Vector3.new(rng:NextNumber(-3,3),rng:NextNumber(-2,3),rng:NextNumber(-3,3));local t=Tween:Create(o,TweenInfo.new(.45),{Position=dest,Transparency=1});t:Play();t.Completed:Once(function() o.Parent=nil;if #shards&lt;40 then table.insert(shards,o) else o:Destroy() end end)
+  end
+ end
+end)
+
+
+local MS=game:GetService("MarketplaceService")
+local tabs=frame(gui,UDim2.fromOffset(112,272),UDim2.fromOffset(16,246),navy)
+local panel=frame(gui,UDim2.new(.88,0,.74,0),UDim2.fromScale(.5,.5),navy);panel.AnchorPoint=Vector2.new(.5,.5);panel.Visible=false
+local constraint=Instance.new("UISizeConstraint");constraint.MaxSize=Vector2.new(570,530);constraint.Parent=panel
+local heading=label(panel,"",UDim2.new(1,-60,0,50),UDim2.fromOffset(8,0),24)
+button(panel,"X",UDim2.fromOffset(40,34),UDim2.new(1,-48,0,8),function() panel.Visible=false end)
+local content=Instance.new("ScrollingFrame");content.Size=UDim2.new(1,-20,1,-57);content.Position=UDim2.fromOffset(10,52);content.BackgroundTransparency=1;content.AutomaticCanvasSize=Enum.AutomaticSize.Y;content.CanvasSize=UDim2.new();content.ScrollBarThickness=5;content.Parent=panel
+local layout=Instance.new("UIListLayout");layout.Padding=UDim.new(0,7);layout.Parent=content
+local active=""
+local function row(title,action,fn)
+ local f=frame(content,UDim2.new(1,-7,0,53),UDim2.new(),rgb(36,55,77))
+ if fn then local l=label(f,title,UDim2.new(1,-125,1,0),UDim2.fromOffset(7,0),15);l.TextXAlignment=Enum.TextXAlignment.Left;button(f,action,UDim2.fromOffset(110,39),UDim2.new(1,-117,0,7),fn)
+ else label(f,title,UDim2.fromScale(1,1),UDim2.new(),15) end
+end
+local function attr(n) return p:GetAttribute(n) or 0 end
+local function send(a,b) remote:FireServer(a,b) end
+local function field(ph,default)
+ local t=Instance.new("TextBox");t.Size=UDim2.new(1,-7,0,37);t.BackgroundColor3=rgb(36,55,77);t.TextColor3=white;t.Font=Enum.Font.Gotham;t.TextSize=16;t.PlaceholderText=ph;t.Text=default or "";t.ClearTextOnFocus=false;t.Parent=content;corner(t);return t
+end
+local function render(tab)
+ active=tab;heading.Text=tab;shop.Visible=false;panel.Visible=true
+ for _,o in content:GetChildren() do if o~=layout then o:Destroy() end end
+ if tab=="ZONES" then
+  for i,n in ipairs(C.Zones) do row(n.."  |  "..(i&lt;=attr("Zone") and "Unlocked" or "$"..C.ZoneCost[i]),i&lt;=attr("Zone") and "TRAVEL" or "UNLOCK",function() send("Zone",i) end) end
+ elseif tab=="PETS" then
+  row("Egg  |  $"..math.max(250,math.floor(C.ZoneCost[math.max(1,attr("Zone"))]*.12)),"HATCH",function() send("Egg") end);row("Slots: "..attr("PetSlots"),"BEST",function() send("PetBest") end)
+  for i,n in ipairs(C.Pets) do row(n.."  x"..attr("Pet"..i),p:GetAttribute("PetEq"..i) and "UNEQUIP" or "EQUIP",function() send("PetEquip",i) end) end
+ elseif tab=="REBIRTH" then
+  row("Rebirths: "..attr("Rebirths").."  |  Cost $"..attr("RebirthCost"));row("Resets cash, strength, zones, bricks and mutations. Keeps pets and paid benefits.")
+  row("Confirm reset of progression","CONFIRM",function() send("Rebirth","CONFIRM") end)
+ elseif tab=="REWARDS" then
+  row("Daily cooldown: "..math.ceil(attr("DailyLeft")/60).." min","CLAIM",function() send("Daily") end)
+  row("Daily quest: "..attr("QuestProgress").."/10","CLAIM",function() send("Quest") end)
+  row("Weekly quest: "..attr("WeekProgress").."/100","CLAIM",function() send("Weekly") end)
+  row("Playtime: "..math.floor(attr("Played")/60).." min","CLAIM",function() send("Playtime") end)
+  row("Offline: $"..attr("OfflinePending"),"CLAIM",function() send("Offline") end)
+ elseif tab=="INDEX" then
+  for i,n in ipairs(C.WindowNames) do row((p:GetAttribute("Seen"..i) and n or "???").."  |  Zone "..i) end
+  row("Perfect throws: "..attr("Perfect"));row("Bosses: "..attr("Bosses"))
+ elseif tab=="MORE" then
+  row("Mutate equipped brick","MUTATE",function() send("Mutate") end)
+  row("Effects: "..(p:GetAttribute("LowFX") and "LOW" or "FULL"),"TOGGLE",function() send("LowFX",not p:GetAttribute("LowFX")) end)
+  row("Skip tutorial","SKIP",function() send("TutorialSkip") end)
+  for _,key in {"Insurance","Strength","VIP","PetSlot"} do local v=C.Passes[key];row(key.."  |  "..(p:GetAttribute("Pass"..key) and "Owned" or v.Id==0 and "Unavailable" or v.Price.." Robux"),"BUY",function() if v.Id&gt;0 and not p:GetAttribute("Pass"..key) then MS:PromptGamePassPurchase(p,v.Id) else announce("Not available / already owned") end end) end
+  for key,v in pairs(C.Products) do row(key.."  |  $"..v.Cash,v.Id&gt;0 and "BUY" or "UNAVAILABLE",function() if v.Id&gt;0 then MS:PromptProductPurchase(p,v.Id) end end) end
+ elseif tab=="ADMIN" and p:GetAttribute("Admin") then
+  local id=field("Target UserId",tostring(p.UserId));local cmd=field("Cash / Strength / Brick / Pet / Grant / Revoke","Cash");local amount=field("Amount / index / duration","1000");local key=field("Pass key","Insurance")
+  row("Apply administrative action","APPLY",function() send("Admin",{Cmd=cmd.Text,UserId=tonumber(id.Text),Amount=tonumber(amount.Text),Key=key.Text}) end)
+  local eventId=field("Event index 1-10","1");local duration=field("Duration seconds 10-600","60");local multiplier=field("Multiplier 1-1000","2");local confirm=field("Type CONFIRM for &gt;25x","")
+  for i,n in ipairs(C.EventNames) do row(i.." - "..n) end
+  row("Global event","START",function() send("Admin",{Cmd="Event",Event=tonumber(eventId.Text),Duration=tonumber(duration.Text),Mult=tonumber(multiplier.Text),Confirm=confirm.Text}) end)
+  row("Emergency stop","STOP",function() send("Admin",{Cmd="Stop"}) end)
+ end
+end
+for i,n in ipairs({"ZONES","PETS","REBIRTH","REWARDS","INDEX","MORE","ADMIN"}) do
+ local b=button(tabs,n,UDim2.new(1,-12,0,33),UDim2.fromOffset(6,5+(i-1)*37),function() render(n) end)
+ if n=="ADMIN" then b.Visible=p:GetAttribute("Admin")==true;p:GetAttributeChangedSignal("Admin"):Connect(function() b.Visible=p:GetAttribute("Admin")==true end) end
+end
+local pending=false
+p.AttributeChanged:Connect(function()
+ if panel.Visible and active~="ADMIN" and not pending then pending=true;task.delay(.35,function() pending=false;if panel.Visible and active~="ADMIN" then render(active) end end) end
+end)
+local eventLabel=label(gui,"",UDim2.new(.65,0,0,26),UDim2.new(.175,0,0,2),16);eventLabel.TextColor3=rgb(255,215,104)
+task.spawn(function() while gui.Parent do local n=workspace:GetAttribute("EventName");local left=(workspace:GetAttribute("EventUntil") or 0)-os.time();eventLabel.Text=n and n~="" and left&gt;0 and (n.."  |  x"..(workspace:GetAttribute("EventMult") or 1).."  |  "..left.."s") or "";task.wait(1) end end)
+local petModels={}
+local function rebuildPets()
+ for _,o in petModels do o:Destroy() end;table.clear(petModels)
+ for i=1,#C.Pets do if p:GetAttribute("PetEq"..i) and #petModels&lt;math.max(3,attr("PetSlots")) then local m=Art.Pet(i,C.ZoneColors[i]);m.Parent=workspace;table.insert(petModels,m) end end
+end
+for i=1,#C.Pets do p:GetAttributeChangedSignal("PetEq"..i):Connect(rebuildPets) end
+p:GetAttributeChangedSignal("PetSlots"):Connect(rebuildPets);rebuildPets()
+local elapsed=0
+Run.Heartbeat:Connect(function(dt)
+ elapsed+=dt;if elapsed&lt;.06 then return end;elapsed=0
+ local root=p.Character and p.Character:FindFirstChild("HumanoidRootPart");if not root then return end
+ for i,m in petModels do m:PivotTo(root.CFrame*CFrame.new((i-2)*1.7,.2+math.sin(os.clock()*4+i)*.22,3)) end
+end)
+
+panel:GetPropertyChangedSignal("Visible"):Connect(function() gui:SetAttribute("MenuOpen",panel.Visible) end)
+for i=1,#C.Bricks do p:GetAttributeChangedSignal("Owned"..i):Connect(refresh) end</ProtectedString>
+        </Properties>
+      </Item>
+    </Item>
+  </Item>
+  <Item class="Lighting" referent="RBX8">
+    <Properties>
+      <string name="Name">Lighting</string>
+      <float name="Brightness">2</float>
+      <float name="ClockTime">14</float>
+      <Color3 name="Ambient">
+        <R>0.4</R>
+        <G>0.4</G>
+        <B>0.4</B>
+      </Color3>
+    </Properties>
+  </Item>
+</roblox>

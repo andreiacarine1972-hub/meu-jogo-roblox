@@ -1,0 +1,269 @@
+<roblox version="4"><External>null</External><External>nil</External>
+<Item class="Workspace" referent="RBX0"><Properties><string name="Name">Workspace</string><bool name="StreamingEnabled">true</bool></Properties></Item>
+<Item class="ReplicatedStorage" referent="RBX1"><Properties><string name="Name">ReplicatedStorage</string></Properties><Item class="ModuleScript" referent="RBX2"><Properties><string name="Name">Config</string><ProtectedString name="Source">local C = {}
+C.Bricks = {
+ {Name=&quot;Wooden Brick&quot;,Cost=0,Damage=20,Speed=105,Color=Color3.fromRGB(159,99,49),Material=Enum.Material.Wood},
+ {Name=&quot;Clay Brick&quot;,Cost=90,Damage=34,Speed=112,Color=Color3.fromRGB(186,76,43),Material=Enum.Material.Brick},
+ {Name=&quot;Stone Brick&quot;,Cost=330,Damage=55,Speed=119,Color=Color3.fromRGB(105,120,135),Material=Enum.Material.Slate},
+ {Name=&quot;Concrete Brick&quot;,Cost=900,Damage=86,Speed=126,Color=Color3.fromRGB(173,177,172),Material=Enum.Material.Concrete},
+ {Name=&quot;Steel Brick&quot;,Cost=2200,Damage=132,Speed=135,Color=Color3.fromRGB(99,145,176),Material=Enum.Material.Metal}
+}
+C.MaxRange=120; C.Gravity=32; C.Cooldown=.8; C.ChargeTime=1.15
+C.Windows={{HP=45,Reward=30,Name=&quot;Basic Glass&quot;},{HP=85,Reward=55,Name=&quot;Double Glass&quot;},{HP=145,Reward=95,Name=&quot;Reinforced Glass&quot;}}
+C.FutureZones={&quot;Downtown&quot;,&quot;Luxury District&quot;,&quot;Industrial Zone&quot;,&quot;Frozen City&quot;,&quot;Volcanic Town&quot;,&quot;Cyber City&quot;,&quot;Sky Kingdom&quot;,&quot;Space Station&quot;,&quot;Void Dimension&quot;}
+return C</ProtectedString></Properties></Item></Item>
+<Item class="ServerScriptService" referent="RBX3"><Properties><string name="Name">ServerScriptService</string></Properties><Item class="Script" referent="RBX4"><Properties><string name="Name">BrickGame</string><bool name="Disabled">false</bool><ProtectedString name="Source">local Players=game:GetService(&quot;Players&quot;)
+local RS=game:GetService(&quot;ReplicatedStorage&quot;)
+local Run=game:GetService(&quot;RunService&quot;)
+local DS=game:GetService(&quot;DataStoreService&quot;)
+local Http=game:GetService(&quot;HttpService&quot;)
+local C=require(RS:WaitForChild(&quot;Config&quot;))
+local remote=Instance.new(&quot;RemoteEvent&quot;);remote.Name=&quot;BrickAction&quot;;remote.Parent=RS
+local fx=Instance.new(&quot;RemoteEvent&quot;);fx.Name=&quot;BrickFX&quot;;fx.Parent=RS
+local store=DS:GetDataStore(Run:IsStudio() and &quot;BrickSmash_dev_v1&quot; or &quot;BrickSmash_live_v1&quot;)
+local session=Http:GenerateGUID(false)
+local profiles, windows, cooldown, charging, combo, inflight, saving={},{},{},{},{},{},{}
+local closing=false
+local function int(n,lo,hi,default)
+ if type(n)~=&quot;number&quot; or n~=n or math.abs(n)==math.huge then return default end
+ return math.clamp(math.floor(n),lo,hi)
+end
+local function normalize(d)
+ d=type(d)==&quot;table&quot; and d or {}
+ local own={[&quot;1&quot;]=true}
+ if type(d.Owned)==&quot;table&quot; then for i=2,#C.Bricks do if d.Owned[tostring(i)]==true then own[tostring(i)]=true end end end
+ local equip=int(d.Equipped,1,#C.Bricks,1);if not own[tostring(equip)] then equip=1 end
+ return {Cash=int(d.Cash,0,1000000000,0),Strength=int(d.Strength,0,100000,0),Equipped=equip,Owned=own,Smashed=int(d.Smashed,0,1000000000,0),Best=int(d.Best,0,1000000000,0)}
+end
+local function state(p)
+ local q=profiles[p];if not q then return end
+ local d=q.data;p:SetAttribute(&quot;Cash&quot;,d.Cash);p:SetAttribute(&quot;Strength&quot;,d.Strength);p:SetAttribute(&quot;Equipped&quot;,d.Equipped);p:SetAttribute(&quot;Smashed&quot;,d.Smashed);p:SetAttribute(&quot;BestCombo&quot;,d.Best)
+ for i=1,#C.Bricks do p:SetAttribute(&quot;Owned&quot;..i,d.Owned[tostring(i)]==true) end
+end
+local function save(p,release)
+ local q=profiles[p];if not q or q.ephemeral then return true end
+ while saving[p] do task.wait(.1) end
+ if profiles[p]~=q then return false end
+ saving[p]=true
+ local snap=normalize(q.data)
+ local ok,out=pcall(function() return store:UpdateAsync(&quot;u&quot;..p.UserId,function(old)
+  if type(old)~=&quot;table&quot; or old.Session~=session then return nil end
+  return {Data=snap,Session=not release and session or nil,Lease=not release and os.time()+180 or 0,Version=1}
+ end) end)
+ saving[p]=nil
+ if not ok or not out then warn(&quot;BrickSmash save rejected&quot;,p.UserId);return false end
+ return true
+end
+local function load(p)
+ local ok,out=pcall(function() return store:UpdateAsync(&quot;u&quot;..p.UserId,function(old)
+  if type(old)==&quot;table&quot; and old.Session and old.Session~=session and (tonumber(old.Lease) or 0)&gt;os.time() then return nil end
+  return {Data=normalize(type(old)==&quot;table&quot; and old.Data or nil),Session=session,Lease=os.time()+180,Version=1}
+ end) end)
+ if not ok or not out then
+  if Run:IsStudio() and not ok then warn(&quot;Studio: temporary data only; API unavailable&quot;);profiles[p]={data=normalize(),ephemeral=true}
+  else p:Kick(&quot;Data unavailable. Please rejoin.&quot;);return end
+ else profiles[p]={data=normalize(out.Data)} end
+ if not p.Parent then save(p,true);profiles[p]=nil;return end
+ state(p);p:SetAttribute(&quot;Ready&quot;,true)
+end
+Players.PlayerAdded:Connect(load)
+for _,p in Players:GetPlayers() do task.spawn(load,p) end
+Players.PlayerRemoving:Connect(function(p) save(p,true);profiles[p]=nil;cooldown[p]=nil;charging[p]=nil;combo[p]=nil;inflight[p]=nil end)
+task.spawn(function() while not closing do task.wait(55);for p in pairs(profiles) do task.spawn(function() if not save(p,false) and p.Parent then p:Kick(&quot;Saving unavailable. Please rejoin.&quot;) end end) end end end)
+game:BindToClose(function() closing=true;local n=0;for p in pairs(profiles) do n+=1;task.spawn(function() save(p,true);n-=1 end) end;local t=os.clock();while n&gt;0 and os.clock()-t&lt;25 do task.wait(.1) end end)
+local world=Instance.new(&quot;Folder&quot;);world.Name=&quot;StarterNeighborhood&quot;;world.Parent=workspace
+local function part(name,sz,cf,col,mat,parent)
+ local p=Instance.new(&quot;Part&quot;);p.Name=name;p.Size=sz;p.CFrame=cf;p.Color=col;p.Material=mat or Enum.Material.SmoothPlastic;p.Anchored=true;p.TopSurface=Enum.SurfaceType.Smooth;p.BottomSurface=Enum.SurfaceType.Smooth;p.Parent=parent or world;return p
+end
+local function b(n,x,y,z,sx,sy,sz,col,m,parent) return part(n,Vector3.new(sx,sy,sz),CFrame.new(x,y,z),col,m,parent) end
+local rgb=Color3.fromRGB
+b(&quot;Grass&quot;,0,-.5,0,170,1,160,rgb(104,180,105),Enum.Material.Grass)
+b(&quot;Road&quot;,0,.05,0,23,.2,145,rgb(54,62,72),Enum.Material.Asphalt)
+for i=-6,6 do b(&quot;Lane&quot;,0,.17,i*10, .45,.03,4,rgb(255,213,102)) end
+for _,x in {-15,15} do b(&quot;Sidewalk&quot;,x,.3,0,6,.6,145,rgb(198,204,210),Enum.Material.Concrete) end
+local function sign(txt,pos,sz)
+ local p=part(&quot;Sign&quot;,sz,CFrame.new(pos),rgb(25,42,65));local g=Instance.new(&quot;SurfaceGui&quot;);g.Face=Enum.NormalId.Front;g.PixelsPerStud=40;g.SizingMode=Enum.SurfaceGuiSizingMode.PixelsPerStud;g.Parent=p
+ local l=Instance.new(&quot;TextLabel&quot;);l.Size=UDim2.fromScale(1,1);l.BackgroundTransparency=1;l.Text=txt;l.TextScaled=true;l.Font=Enum.Font.GothamBold;l.TextColor3=rgb(255,229,125);l.Parent=g
+end
+sign(&quot;BRICK SMASH  /  STARTER DISTRICT&quot;,Vector3.new(0,9,60),Vector3.new(23,3,.5))
+local spawn=Instance.new(&quot;SpawnLocation&quot;);spawn.Name=&quot;Start&quot;;spawn.Size=Vector3.new(7,.4,7);spawn.Position=Vector3.new(0,.6,49);spawn.Anchored=true;spawn.Neutral=true;spawn.Color=rgb(80,207,165);spawn.Parent=world
+local function pane(x,z,y,t,parent)
+ local w=C.Windows[t]
+ local p=b(w.Name,x,y,z,5,5,.32,rgb(116,218,244),Enum.Material.Glass,parent);p.Transparency=.34
+ local h={HP=w.HP,Max=w.HP,Reward=w.Reward,Hits={},Pane=p,Alive=true};windows[p]=h;p:SetAttribute(&quot;HP&quot;,h.HP);p:SetAttribute(&quot;MaxHP&quot;,h.Max)
+ local g=Instance.new(&quot;BillboardGui&quot;);g.Size=UDim2.fromOffset(115,34);g.StudsOffset=Vector3.new(0,3.1,0);g.MaxDistance=65;g.Parent=p
+ local l=Instance.new(&quot;TextLabel&quot;);l.Size=UDim2.fromScale(1,1);l.BackgroundColor3=rgb(20,35,52);l.BackgroundTransparency=.2;l.TextColor3=rgb(255,255,255);l.TextScaled=true;l.Font=Enum.Font.GothamBold;l.Text=w.HP..&quot; / &quot;..w.HP;l.Parent=g;h.Label=l
+ return p
+end
+local wallColors={rgb(247,222,170),rgb(167,213,225),rgb(234,184,164),rgb(191,203,174)}
+for i=1,8 do
+ local x=i&lt;=4 and -39 or 39;local z=-55+((i-1)%4)*29;local m=Instance.new(&quot;Model&quot;);m.Name=&quot;ChallengeHouse&quot;..i;m.Parent=world
+ local wall=wallColors[(i-1)%4+1];local trim=rgb(246,245,232);local front=z+8
+ b(&quot;Foundation&quot;,x,.55,z,23,1.1,18,rgb(133,142,147),nil,m)
+ b(&quot;Back&quot;,x,5,z-8,22,9,1,wall,nil,m)
+ b(&quot;Left&quot;,x-10.5,5,z,1,9,16,wall,nil,m);b(&quot;Right&quot;,x+10.5,5,z,1,9,16,wall,nil,m)
+ b(&quot;Front lower&quot;,x,1.4,front,22,1.8,1,wall,nil,m);b(&quot;Front upper&quot;,x,8.1,front,22,3,1,wall,nil,m)
+ for _,dx in {-9,0,9} do b(&quot;Front pillar&quot;,x+dx,5,front,4,6,1,wall,nil,m) end
+ for _,dx in {-4.5,4.5} do
+  local wx=x+dx;pane(wx,front+.05,4.65,math.min(3,math.floor((i-1)/3)+1),m)
+  for _,dy in {-2.75,2.75} do b(&quot;Window trim&quot;,wx,4.65+dy,front+.25,5.7,.35,.65,trim,nil,m) end
+  for _,dd in {-2.75,2.75} do b(&quot;Window trim&quot;,wx+dd,4.65,front+.25,.35,5.7,.65,trim,nil,m) end
+ end
+ for _,side in {-1,1} do local roof=part(&quot;Roof&quot;,Vector3.new(13,.7,20),CFrame.new(x+side*5.5,11,z)*CFrame.Angles(0,0,math.rad(-side*19)),rgb(63,83,107),Enum.Material.Slate,m) end
+ b(&quot;Porch&quot;,x,.3,front+3,22,.6,6,rgb(173,174,175),nil,m)
+ for _,dx in {-8,8} do b(&quot;Planter&quot;,x+dx,.55,front+5,2,1,2,rgb(160,105,73),nil,m);local leaf=b(&quot;Shrub&quot;,x+dx,1.6,front+5,2.2,2,2.2,rgb(67,143,82),Enum.Material.Grass,m);leaf.Shape=Enum.PartType.Ball end
+end
+for _,x in {-19,19} do for z=-65,65,26 do
+ b(&quot;Lamp post&quot;,x,4,z,.42,8,.42,rgb(65,76,88),Enum.Material.Metal)
+ b(&quot;Lamp&quot;,x,8,z,1.4,.5,1.4,rgb(255,233,168),Enum.Material.Neon)
+ b(&quot;Tree trunk&quot;,x+math.sign(x)*5,2,z+9,.9,4,.9,rgb(113,79,50),Enum.Material.Wood)
+ local leaf=b(&quot;Tree crown&quot;,x+math.sign(x)*5,5,z+9,5,5,5,rgb(59,149,79),Enum.Material.Grass);leaf.Shape=Enum.PartType.Ball
+end end
+local function notify(p,msg) fx:FireClient(p,&quot;Notice&quot;,msg) end
+local function hit(p,w,damage,quality)
+ if not w.Alive then return end
+ local q=profiles[p];if not q then return end
+ local dealt=math.min(w.HP,damage);w.HP-=dealt;w.Hits[p.UserId]=(w.Hits[p.UserId] or 0)+dealt
+ local c=combo[p] or {n=0,t=0};c.n=os.clock()-c.t&lt;=5 and c.n+1 or 1;c.t=os.clock();combo[p]=c;q.data.Best=math.max(q.data.Best,c.n);p:SetAttribute(&quot;Combo&quot;,c.n)
+ w.Pane:SetAttribute(&quot;HP&quot;,w.HP);w.Label.Text=w.HP..&quot; / &quot;..w.Max;w.Pane.Color=rgb(116,218,244):Lerp(rgb(230,240,255),1-w.HP/w.Max)
+ fx:FireAllClients(&quot;Impact&quot;,w.Pane.Position,dealt,quality,w.HP&lt;=0)
+ if w.HP&lt;=0 then
+  w.Alive=false;w.Pane.Transparency=1;w.Pane.CanCollide=false;w.Pane.CanQuery=false;w.Label.Visible=false
+  for _,other in Players:GetPlayers() do
+   local amount=w.Hits[other.UserId];local o=profiles[other]
+   if amount and o then
+    local cc=combo[other];local mult=1+math.min(cc and cc.n or 0,20)*.025
+    local reward=math.max(1,math.floor(w.Reward*amount/w.Max*mult));o.data.Cash=math.min(1e9,o.data.Cash+reward);if other==p then o.data.Smashed+=1 end;state(other);notify(other,&quot;WINDOW DESTROYED!  +$&quot;..reward..&quot; INSURANCE&quot;)
+   end
+  end
+  task.delay(5,function() w.HP=w.Max;w.Hits={};w.Alive=true;w.Pane.CanCollide=true;w.Pane.CanQuery=true;w.Pane.Transparency=.34;w.Pane.Color=rgb(116,218,244);w.Pane:SetAttribute(&quot;HP&quot;,w.Max);w.Label.Text=w.Max..&quot; / &quot;..w.Max;w.Label.Visible=true end)
+ end
+ state(p)
+end
+local function validVec(v) return typeof(v)==&quot;Vector3&quot; and v.X==v.X and v.Y==v.Y and v.Z==v.Z and math.abs(v.X)&lt;100000 and math.abs(v.Y)&lt;100000 and math.abs(v.Z)&lt;100000 end
+local limits={}
+remote.OnServerEvent:Connect(function(p,action,arg)
+ local q=profiles[p];if not q or closing or type(action)~=&quot;string&quot; then return end
+ local now=os.clock();local rate=limits[p] or {t=now,n=0};if now-rate.t&gt;=1 then rate={t=now,n=0} end;rate.n+=1;limits[p]=rate;if rate.n&gt;12 then return end
+ local d=q.data
+ if action==&quot;Buy&quot; then
+  if type(arg)~=&quot;number&quot; or arg%1~=0 or not C.Bricks[arg] then return end
+  local key=tostring(arg);local item=C.Bricks[arg];if not d.Owned[key] then if d.Cash&lt;item.Cost then notify(p,&quot;Not enough Insurance Cash&quot;);return end;d.Cash-=item.Cost;d.Owned[key]=true end;d.Equipped=arg;state(p);notify(p,item.Name..&quot; equipped&quot;)
+ elseif action==&quot;Train&quot; then
+  local cost=50+d.Strength*25;if d.Cash&gt;=cost and d.Strength&lt;100000 then d.Cash-=cost;d.Strength+=1;state(p);notify(p,&quot;Strength +1&quot;) else notify(p,&quot;Training unavailable / insufficient cash&quot;) end
+ elseif action==&quot;Begin&quot; then
+  if not inflight[p] and now-(cooldown[p] or -100)&gt;=C.Cooldown and not charging[p] then charging[p]=now end
+ elseif action==&quot;Cancel&quot; then charging[p]=nil
+ elseif action==&quot;Throw&quot; then
+  local start=charging[p];charging[p]=nil
+  if not start or inflight[p] or now-(cooldown[p] or -100)&lt;C.Cooldown or not validVec(arg) then return end
+  local char=p.Character;local root=char and char:FindFirstChild(&quot;HumanoidRootPart&quot;);local hum=char and char:FindFirstChildOfClass(&quot;Humanoid&quot;);if not root or not hum or hum.Health&lt;=0 then return end
+  local origin=root.Position+Vector3.new(0,1.5,0);local delta=arg-origin;if delta.Magnitude&lt;1 then return end
+  local dir=delta.Unit;local item=C.Bricks[d.Equipped];local power=math.clamp((now-start)/C.ChargeTime,.20,1)
+  local quality=power&gt;=.98 and &quot;PERFECT&quot; or power&gt;=.78 and &quot;GREAT&quot; or power&gt;=.45 and &quot;GOOD&quot; or &quot;WEAK&quot;
+  local crit=math.random()&lt;.08;if crit then quality=&quot;CRITICAL&quot; end
+  local damage=math.max(1,math.floor((item.Damage+d.Strength*3)*(.6+.65*power)*(crit and 1.5 or 1)))
+  local vel=dir*item.Speed*(.65+.35*power)+Vector3.new(0,3,0)
+  cooldown[p]=now;inflight[p]=true;fx:FireAllClients(&quot;Throw&quot;,origin,vel,d.Equipped)
+  task.spawn(function()
+   local pos=origin;local distance=0;local elapsed=0;local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Include;params.FilterDescendantsInstances={world}
+   local landed=false
+   while elapsed&lt;2 and distance&lt;C.MaxRange and profiles[p] and not closing do
+    local dt=math.min(Run.Heartbeat:Wait(),.1);elapsed+=dt;local nextPos=pos+vel*dt-Vector3.new(0,C.Gravity*dt*dt/2,0);local seg=nextPos-pos;local left=C.MaxRange-distance;if seg.Magnitude&gt;left then seg=seg.Unit*left end
+    local result=workspace:Raycast(pos,seg,params);if result then local w=windows[result.Instance];if w and w.Alive then hit(p,w,damage,quality);landed=true end;break end
+    distance+=seg.Magnitude;pos=nextPos;vel-=Vector3.new(0,C.Gravity*dt,0)
+   end
+   if not landed and p.Parent then combo[p]=nil;p:SetAttribute(&quot;Combo&quot;,0) end
+   inflight[p]=nil;fx:FireAllClients(&quot;Stop&quot;,p.UserId)
+  end)
+ end
+end)
+Players.PlayerRemoving:Connect(function(p) limits[p]=nil end)
+task.spawn(function() while not closing do task.wait(.5);for p,c in pairs(combo) do if os.clock()-c.t&gt;5 then combo[p]=nil;if p.Parent then p:SetAttribute(&quot;Combo&quot;,0) end end end;for p,t in pairs(charging) do if os.clock()-t&gt;8 then charging[p]=nil end end end end)
+</ProtectedString></Properties></Item></Item>
+<Item class="StarterPlayer" referent="RBX5"><Properties><string name="Name">StarterPlayer</string></Properties><Item class="StarterPlayerScripts" referent="RBX6"><Properties><string name="Name">StarterPlayerScripts</string></Properties><Item class="LocalScript" referent="RBX7"><Properties><string name="Name">BrickClient</string><bool name="Disabled">false</bool><ProtectedString name="Source">local Players=game:GetService(&quot;Players&quot;)
+local RS=game:GetService(&quot;ReplicatedStorage&quot;)
+local CAS=game:GetService(&quot;ContextActionService&quot;)
+local UIS=game:GetService(&quot;UserInputService&quot;)
+local Tween=game:GetService(&quot;TweenService&quot;)
+local Run=game:GetService(&quot;RunService&quot;)
+local Debris=game:GetService(&quot;Debris&quot;)
+local p=Players.LocalPlayer;local C=require(RS:WaitForChild(&quot;Config&quot;));local remote=RS:WaitForChild(&quot;BrickAction&quot;);local fx=RS:WaitForChild(&quot;BrickFX&quot;)
+local gui=Instance.new(&quot;ScreenGui&quot;);gui.Name=&quot;BrickHUD&quot;;gui.ResetOnSpawn=false;gui.Parent=p:WaitForChild(&quot;PlayerGui&quot;)
+local rgb=Color3.fromRGB;local navy=rgb(21,35,54);local mint=rgb(91,224,173);local white=rgb(245,249,255)
+local function corner(o,n) local c=Instance.new(&quot;UICorner&quot;);c.CornerRadius=UDim.new(0,n or 12);c.Parent=o end
+local function frame(parent,size,pos,color) local f=Instance.new(&quot;Frame&quot;);f.Size=size;f.Position=pos;f.BackgroundColor3=color;f.BorderSizePixel=0;f.Parent=parent;corner(f);return f end
+local function label(parent,txt,size,pos,ts) local l=Instance.new(&quot;TextLabel&quot;);l.Text=txt;l.Size=size;l.Position=pos;l.BackgroundTransparency=1;l.TextColor3=white;l.Font=Enum.Font.GothamBold;l.TextSize=ts or 17;l.TextWrapped=true;l.Parent=parent;return l end
+local function button(parent,txt,size,pos,fn) local b=Instance.new(&quot;TextButton&quot;);b.Text=txt;b.Size=size;b.Position=pos;b.BackgroundColor3=rgb(48,79,104);b.TextColor3=white;b.Font=Enum.Font.GothamBold;b.TextSize=16;b.TextWrapped=true;b.Parent=parent;corner(b);b.Activated:Connect(fn);return b end
+local hud=frame(gui,UDim2.fromOffset(276,112),UDim2.fromOffset(16,16),navy)
+local money=label(hud,&quot;INSURANCE  $0&quot;,UDim2.new(1,0,0,35),UDim2.fromOffset(0,5),23);money.TextColor3=mint
+local stats=label(hud,&quot;Loading...&quot;,UDim2.new(1,-14,0,55),UDim2.fromOffset(7,44),15)
+local menu=frame(gui,UDim2.fromOffset(112,98),UDim2.fromOffset(16,140),navy)
+local shop=frame(gui,UDim2.new(.86,0,.68,0),UDim2.fromScale(.5,.5),navy);shop.AnchorPoint=Vector2.new(.5,.5);shop.Visible=false
+local max=Instance.new(&quot;UISizeConstraint&quot;);max.MaxSize=Vector2.new(470,480);max.Parent=shop
+label(shop,&quot;BRICK WORKSHOP&quot;,UDim2.new(1,-70,0,52),UDim2.fromOffset(10,0),23)
+button(shop,&quot;X&quot;,UDim2.fromOffset(40,35),UDim2.new(1,-48,0,8),function() shop.Visible=false end)
+button(menu,&quot;BRICKS&quot;,UDim2.new(1,-12,0,39),UDim2.fromOffset(6,6),function() shop.Visible=not shop.Visible end)
+button(menu,&quot;TRAIN&quot;,UDim2.new(1,-12,0,39),UDim2.fromOffset(6,52),function() remote:FireServer(&quot;Train&quot;) end)
+local scroll=Instance.new(&quot;ScrollingFrame&quot;);scroll.Size=UDim2.new(1,-20,1,-65);scroll.Position=UDim2.fromOffset(10,55);scroll.BackgroundTransparency=1;scroll.ScrollBarThickness=5;scroll.AutomaticCanvasSize=Enum.AutomaticSize.Y;scroll.CanvasSize=UDim2.new();scroll.Parent=shop
+local list=Instance.new(&quot;UIListLayout&quot;);list.Padding=UDim.new(0,7);list.Parent=scroll
+local rows={}
+for i,item in ipairs(C.Bricks) do
+ local card=frame(scroll,UDim2.new(1,-6,0,65),UDim2.new(),rgb(36,55,77));card.LayoutOrder=i
+ local sw=frame(card,UDim2.fromOffset(38,38),UDim2.fromOffset(8,13),item.Color)
+ local l=label(card,item.Name..&quot;\nDMG &quot;..item.Damage,UDim2.new(1,-155,1,0),UDim2.fromOffset(50,0),15);l.TextXAlignment=Enum.TextXAlignment.Left
+ local b=button(card,&quot;$&quot;..item.Cost,UDim2.fromOffset(92,42),UDim2.new(1,-99,0,11),function() remote:FireServer(&quot;Buy&quot;,i) end);rows[i]=b
+end
+local tip=label(gui,&quot;Hold to charge • release to throw&quot;,UDim2.new(1,0,0,24),UDim2.new(0,0,1,-86),16)
+local meter=frame(gui,UDim2.fromOffset(230,14),UDim2.new(.5,-115,1,-55),navy);local fill=frame(meter,UDim2.fromScale(0,1),UDim2.new(),mint)
+local cross=label(gui,&quot;+&quot;,UDim2.fromOffset(36,36),UDim2.new(.5,-18,.5,-18),32)
+local notice=label(gui,&quot;&quot;,UDim2.new(.8,0,0,54),UDim2.new(.1,0,.13,0),22);notice.TextColor3=mint
+local version=0
+local function announce(msg) version+=1;local v=version;notice.Text=msg;task.delay(2.5,function() if v==version then notice.Text=&quot;&quot; end end) end
+local function refresh()
+ local i=p:GetAttribute(&quot;Equipped&quot;) or 1;money.Text=&quot;INSURANCE  $&quot;..(p:GetAttribute(&quot;Cash&quot;) or 0)
+ stats.Text=C.Bricks[i].Name..&quot;  |  STR &quot;..(p:GetAttribute(&quot;Strength&quot;) or 0)..&quot;\nCOMBO x&quot;..(p:GetAttribute(&quot;Combo&quot;) or 0)..&quot;  •  SMASHED &quot;..(p:GetAttribute(&quot;Smashed&quot;) or 0)
+ for j,b in ipairs(rows) do b.Text=j==i and &quot;EQUIPPED&quot; or p:GetAttribute(&quot;Owned&quot;..j) and &quot;EQUIP&quot; or &quot;$&quot;..C.Bricks[j].Cost;b.BackgroundColor3=j==i and rgb(33,137,106) or rgb(48,79,104) end
+end
+for _,a in {&quot;Cash&quot;,&quot;Strength&quot;,&quot;Equipped&quot;,&quot;Combo&quot;,&quot;Smashed&quot;,&quot;Ready&quot;,&quot;Owned1&quot;,&quot;Owned2&quot;,&quot;Owned3&quot;,&quot;Owned4&quot;,&quot;Owned5&quot;} do p:GetAttributeChangedSignal(a):Connect(refresh) end;refresh()
+local started=nil
+local function aim()
+ local cam=workspace.CurrentCamera;local pos=cam.ViewportSize/2
+ if UIS.MouseEnabled and not UIS.TouchEnabled then pos=UIS:GetMouseLocation()-Vector2.new(0,game:GetService(&quot;GuiService&quot;):GetGuiInset().Y) end
+ local ray=cam:ViewportPointToRay(pos.X,pos.Y);local params=RaycastParams.new();params.FilterType=Enum.RaycastFilterType.Exclude;params.FilterDescendantsInstances=p.Character and {p.Character} or {}
+ local h=workspace:Raycast(ray.Origin,ray.Direction*160,params);return h and h.Position or ray.Origin+ray.Direction*110
+end
+local function throw(_,inputState)
+ if inputState==Enum.UserInputState.Begin then
+  if shop.Visible or not p:GetAttribute(&quot;Ready&quot;) then return Enum.ContextActionResult.Pass end
+  if not started then started=os.clock();remote:FireServer(&quot;Begin&quot;) end
+ elseif inputState==Enum.UserInputState.End then
+  if started then started=nil;remote:FireServer(&quot;Throw&quot;,aim());fill.Size=UDim2.fromScale(0,1) end
+ elseif inputState==Enum.UserInputState.Cancel then started=nil;remote:FireServer(&quot;Cancel&quot;);fill.Size=UDim2.fromScale(0,1) end
+ return Enum.ContextActionResult.Sink
+end
+CAS:BindAction(&quot;BrickThrow&quot;,throw,true,Enum.UserInputType.MouseButton1,Enum.KeyCode.ButtonR2,Enum.KeyCode.F)
+CAS:SetTitle(&quot;BrickThrow&quot;,&quot;THROW&quot;);CAS:SetPosition(&quot;BrickThrow&quot;,UDim2.new(1,-95,1,-155))
+local visuals={};local shards={};local rng=Random.new()
+local function piece(color,size)
+ local o=Instance.new(&quot;Part&quot;);o.Size=size;o.Color=color;o.Anchored=true;o.CanCollide=false;o.CanTouch=false;o.CanQuery=false;o.Material=Enum.Material.Neon;o.Parent=workspace;return o
+end
+Run.RenderStepped:Connect(function(dt)
+ if started then fill.Size=UDim2.fromScale(math.clamp((os.clock()-started)/C.ChargeTime,0,1),1) end
+ for j=#visuals,1,-1 do local v=visuals[j];v.t+=dt;if v.t&gt;1.15 then v.o:Destroy();table.remove(visuals,j) else local pos=v.origin+v.vel*v.t-Vector3.new(0,C.Gravity*v.t*v.t/2,0);v.o.CFrame=CFrame.new(pos)*CFrame.Angles(v.t*8,v.t*4,0) end end
+end)
+fx.OnClientEvent:Connect(function(kind,a,b,c,d)
+ if kind==&quot;Notice&quot; then announce(a)
+ elseif kind==&quot;Throw&quot; then
+  if #visuals&gt;=18 then return end;local item=C.Bricks[c];if not item then return end;local o=piece(item.Color,Vector3.new(1.25,.65,.78));o.Material=item.Material;table.insert(visuals,{o=o,origin=a,vel=b,t=0})
+ elseif kind==&quot;Impact&quot; then
+  local n=d and 12 or 4
+  for i=1,n do
+   local o=table.remove(shards) or piece(rgb(157,229,255),Vector3.new(.15,.45,.08));o.Parent=workspace;o.Transparency=.1;o.CFrame=CFrame.new(a)*CFrame.Angles(rng:NextNumber(),rng:NextNumber(),rng:NextNumber())
+   local dest=a+Vector3.new(rng:NextNumber(-3,3),rng:NextNumber(-2,3),rng:NextNumber(-3,3));local t=Tween:Create(o,TweenInfo.new(.45),{Position=dest,Transparency=1});t:Play();t.Completed:Once(function() o.Parent=nil;if #shards&lt;40 then table.insert(shards,o) else o:Destroy() end end)
+  end
+ end
+end)
+</ProtectedString></Properties></Item></Item></Item>
+<Item class="Lighting" referent="RBX8"><Properties><string name="Name">Lighting</string><float name="Brightness">2</float><float name="ClockTime">14</float><Color3 name="Ambient"><R>0.4</R><G>0.4</G><B>0.4</B></Color3></Properties></Item>
+</roblox>
