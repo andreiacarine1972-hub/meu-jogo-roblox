@@ -1,0 +1,3 @@
+# Throw a Brick — V6.1
+
+Development snapshot, not a release. Existing V5 preserved. Roblox-native static geometry; Blender and Studio were not opened. Four assigned bases, eight connected districts, 128 destructible windows, seven boss targets, 40 brick configurations, 24 pet configurations. XML verified; runtime, multiplayer, balancing, and performance untested. Existing animation and art modules reused. New datastore namespace avoids reinterpreting V5 item IDs. Marketplace IDs require owner configuration. The static map generator requires the original V5 project and template; the source snapshot alone is not a self-contained place. Premium assets, complete boss AI, full UI coverage and other requested systems remain pending.
